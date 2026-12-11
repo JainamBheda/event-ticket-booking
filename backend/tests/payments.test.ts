@@ -89,6 +89,7 @@ describe('paying for bookings with the wallet', () => {
     const after = await wallet(user.token);
 
     expect(response.status).toBe(200);
+    expect(response.body.refund).toBe(1000);
     expect(after.balance).toBe(2000);
     expect(after.transactions[0]).toMatchObject({
       type: 'refund',
@@ -129,6 +130,7 @@ describe('paying for bookings with the wallet', () => {
     const response = await cancel(user.token, Number(legacy.lastInsertRowid));
 
     expect(response.status).toBe(200);
+    expect(response.body.refund).toBe(0);
     expect((await wallet(user.token)).balance).toBe(0);
   });
 });
