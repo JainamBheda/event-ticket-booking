@@ -2,6 +2,10 @@
 
 [![CI](https://github.com/JainamBheda/event-ticket-booking/actions/workflows/ci.yml/badge.svg)](https://github.com/JainamBheda/event-ticket-booking/actions/workflows/ci.yml)
 
+**Live demo: [ticketnest-sljp.onrender.com](https://ticketnest-sljp.onrender.com)**. Admin login: `admin@example.com` / `Admin@12345`;
+customers can sign up. It runs on a free plan, so the first visit after a quiet spell takes about a minute while it
+wakes up, and the demo data resets then ([why](#deployment-and-cicd)).
+
 TicketNest is a full-stack event ticket booking application built for the **Incubyte TDD Kata**, test-first.
 
 - **Customers** register, browse and search upcoming concerts, conferences, sports matches, theatre, comedy and
@@ -17,6 +21,7 @@ rule in the brief is covered by automated tests: **253 tests in total, all passi
 | **Backend** | Node.js, TypeScript, Express 5, SQLite (Node's built-in `node:sqlite`), JWT, zod, bcrypt |
 | **Frontend** | React 19, TypeScript, Tailwind CSS v4, React Router, Vite |
 | **Tests** | Vitest, Supertest, React Testing Library: 172 backend + 81 frontend tests |
+| **Live demo** | https://ticketnest-sljp.onrender.com |
 | **CI/CD** | GitHub Actions on every push; Render deploys `main` after the checks pass ([details](#deployment-and-cicd)) |
 | **Test report** | [docs/TEST_REPORT.md](docs/TEST_REPORT.md) |
 | **AI chat history** | [prompts/](prompts/) |
@@ -114,7 +119,7 @@ language.
 | README with explanation, local setup, screenshots, "My AI Usage" | This file |
 | Test report | [docs/TEST_REPORT.md](docs/TEST_REPORT.md) |
 | AI chat history | [prompts/](prompts/) |
-| *(Optional)* CI/CD pipeline and live deployment | [Deployment and CI/CD](#deployment-and-cicd) |
+| *(Optional)* CI/CD pipeline and live deployment | Live at https://ticketnest-sljp.onrender.com, see [Deployment and CI/CD](#deployment-and-cicd) |
 
 ## Run it locally
 
@@ -241,8 +246,8 @@ runs the backend and the frontend jobs on Node 24 and Node 26:
 
 The badge at the top of this page shows the latest result; every run is listed in the repository's **Actions** tab.
 
-**Continuous deployment** ([`render.yaml`](render.yaml), a Render Blueprint). The live demo is a single free web
-service on [Render](https://render.com): the Express server serves both the API and the built React app, so there is
+**Continuous deployment** ([`render.yaml`](render.yaml), a Render Blueprint). The live demo
+(**https://ticketnest-sljp.onrender.com**) is a single free web service on [Render](https://render.com): the Express server serves both the API and the built React app, so there is
 one URL, no CORS set-up and one deploy.
 - Render redeploys `main` automatically, **only after the CI checks pass** (`autoDeployTrigger: checksPass`), and
   switches traffic to the new version only once `/api/health` answers.
