@@ -7,8 +7,11 @@ import type { Database } from './db/database';
 import { createAuthenticate } from './http/middleware/authenticate';
 import { errorHandler, notFoundHandler } from './http/middleware/errorHandler';
 import { createAuthRouter } from './http/routes/authRoutes';
+import { createEventRouter } from './http/routes/eventRoutes';
+import { SqliteEventRepository } from './repositories/eventRepository';
 import { SqliteUserRepository } from './repositories/userRepository';
 import { AuthService } from './services/authService';
+import { EventService } from './services/eventService';
 
 export interface AppDependencies {
   db: Database;
@@ -39,6 +42,7 @@ export function createApp(deps: AppDependencies): Express {
     clock,
   );
   const authenticate = createAuthenticate(tokens, users);
+  const eventService = new EventService(new SqliteEventRepository(deps.db), clock);
 
   const app = express();
   app.use(cors({ origin: deps.corsOrigin ?? '*' }));
@@ -48,6 +52,7 @@ export function createApp(deps: AppDependencies): Express {
     res.json({ status: 'ok' });
   });
   app.use('/api/auth', createAuthRouter(authService, authenticate));
+  app.use('/api/events', createEventRouter(eventService, authenticate));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

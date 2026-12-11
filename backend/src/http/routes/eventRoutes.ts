@@ -1,0 +1,23 @@
+import { Router, type RequestHandler } from 'express';
+import type { EventService } from '../../services/eventService';
+import { requireAdmin } from '../middleware/requireAdmin';
+import { presentEvent } from '../presenters';
+import { createEventSchema } from '../validation/eventSchemas';
+import { parseOrThrow } from '../validation/validate';
+
+/** /api/events - every route requires a logged-in user; writes require an admin. */
+export function createEventRouter(eventService: EventService, authenticate: RequestHandler): Router {
+  const router = Router();
+  router.use(authenticate);
+
+  router.get('/', (_req, res) => {
+    res.json({ events: eventService.listUpcoming().map(presentEvent) });
+  });
+
+  router.post('/', requireAdmin, (req, res) => {
+    const input = parseOrThrow(createEventSchema, req.body ?? {});
+    res.status(201).json({ event: presentEvent(eventService.create(input)) });
+  });
+
+  return router;
+}

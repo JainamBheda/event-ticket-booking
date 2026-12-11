@@ -1,0 +1,60 @@
+import { z } from 'zod';
+import { EVENT_CATEGORIES } from '../../domain/event';
+import { hasAtMostTwoDecimals, toCents } from '../../domain/money';
+
+const MAX_PRICE = 1_000_000;
+const MAX_SEATS = 1_000_000;
+
+/** ISO 8601 date-time that states its timezone (Z or ±hh:mm), so it is never ambiguous. */
+const ISO_DATE_TIME_WITH_ZONE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/;
+
+const code = z
+  .string({ error: 'Event code is required' })
+  .trim()
+  .toUpperCase()
+  .min(2, 'Event code must be at least 2 characters')
+  .max(30, 'Event code must be at most 30 characters')
+  .regex(/^[A-Z0-9-]+$/, 'Event code may only contain letters, numbers and hyphens');
+
+const name = z
+  .string({ error: 'Name is required' })
+  .trim()
+  .min(1, 'Name is required')
+  .max(150, 'Name must be at most 150 characters');
+
+const venue = z
+  .string({ error: 'Venue is required' })
+  .trim()
+  .min(1, 'Venue is required')
+  .max(150, 'Venue must be at most 150 characters');
+
+const category = z.enum(EVENT_CATEGORIES, {
+  error: `Category must be one of: ${EVENT_CATEGORIES.join(', ')}`,
+});
+
+const startsAt = z
+  .string({ error: 'Start time is required' })
+  .regex(
+    ISO_DATE_TIME_WITH_ZONE,
+    'Start time must be an ISO 8601 date-time with a timezone, e.g. 2030-02-01T18:30:00Z',
+  )
+  .refine((value) => !Number.isNaN(Date.parse(value)), 'Start time is not a valid date')
+  .transform((value) => new Date(value).toISOString());
+
+const price = z
+  .number({ error: 'Price must be a number' })
+  .min(0, 'Price cannot be negative')
+  .max(MAX_PRICE, `Price must be at most ${MAX_PRICE}`)
+  .refine(hasAtMostTwoDecimals, 'Price can have at most two decimal places');
+
+const seatsAvailable = z
+  .int({ error: 'Seats available must be a whole number' })
+  .min(0, 'Seats available cannot be negative')
+  .max(MAX_SEATS, `Seats available must be at most ${MAX_SEATS}`);
+
+/** POST /api/events. Output carries `priceCents` instead of `price`. */
+export const createEventSchema = z
+  .object({ code, name, venue, category, startsAt, price, seatsAvailable })
+  .transform(({ price: amount, ...rest }) => ({ ...rest, priceCents: toCents(amount) }));
+
+export type CreateEventInput = z.output<typeof createEventSchema>;
