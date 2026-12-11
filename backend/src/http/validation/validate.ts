@@ -1,6 +1,15 @@
 import type { z } from 'zod';
 import { ValidationError } from '../../errors';
 
+/** Parses a route id parameter such as `/api/events/42`; rejects anything but a positive whole number. */
+export function parseId(value: unknown, label = 'Id'): number {
+  const id = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : NaN;
+  if (!Number.isSafeInteger(id) || id < 1) {
+    throw new ValidationError(`${label} must be a positive whole number`);
+  }
+  return id;
+}
+
 export interface FieldError {
   field: string;
   message: string;

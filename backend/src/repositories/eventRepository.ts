@@ -3,6 +3,22 @@ import type { Event, EventCategory } from '../domain/event';
 
 export type NewEvent = Omit<Event, 'id'>;
 
+/** Editable details of an event (seats change through dedicated operations). */
+export type EventChanges = Partial<
+  Pick<Event, 'code' | 'name' | 'venue' | 'category' | 'startsAt' | 'priceCents'>
+> & { updatedAt: string };
+
+/** Maps editable fields to their column names. */
+const CHANGE_COLUMNS: Record<keyof EventChanges, string> = {
+  code: 'code',
+  name: 'name',
+  venue: 'venue',
+  category: 'category',
+  startsAt: 'starts_at',
+  priceCents: 'price_cents',
+  updatedAt: 'updated_at',
+};
+
 /** Persistence operations for events. */
 export interface EventRepository {
   findById(id: number): Event | undefined;
@@ -10,6 +26,8 @@ export interface EventRepository {
   /** Events starting strictly after `nowIso`, soonest first. */
   findUpcoming(nowIso: string): Event[];
   create(event: NewEvent): Event;
+  update(id: number, changes: EventChanges): Event | undefined;
+  delete(id: number): boolean;
 }
 
 interface EventRow {
@@ -81,5 +99,20 @@ export class SqliteEventRepository implements EventRepository {
         event.updatedAt,
       );
     return { id: Number(result.lastInsertRowid), ...event };
+  }
+
+  update(id: number, changes: EventChanges): Event | undefined {
+    const fields = (Object.keys(changes) as (keyof EventChanges)[]).filter(
+      (field) => changes[field] !== undefined,
+    );
+    const assignments = fields.map((field) => `${CHANGE_COLUMNS[field]} = ?`).join(', ');
+    const values = fields.map((field) => changes[field] as string | number);
+
+    this.db.prepare(`UPDATE events SET ${assignments} WHERE id = ?`).run(...values, id);
+    return this.findById(id);
+  }
+
+  delete(id: number): boolean {
+    return this.db.prepare('DELETE FROM events WHERE id = ?').run(id).changes > 0;
   }
 }

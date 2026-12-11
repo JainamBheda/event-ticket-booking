@@ -2,8 +2,8 @@ import { Router, type RequestHandler } from 'express';
 import type { EventService } from '../../services/eventService';
 import { requireAdmin } from '../middleware/requireAdmin';
 import { presentEvent } from '../presenters';
-import { createEventSchema } from '../validation/eventSchemas';
-import { parseOrThrow } from '../validation/validate';
+import { createEventSchema, updateEventSchema } from '../validation/eventSchemas';
+import { parseId, parseOrThrow } from '../validation/validate';
 
 /** /api/events - every route requires a logged-in user; writes require an admin. */
 export function createEventRouter(eventService: EventService, authenticate: RequestHandler): Router {
@@ -17,6 +17,17 @@ export function createEventRouter(eventService: EventService, authenticate: Requ
   router.post('/', requireAdmin, (req, res) => {
     const input = parseOrThrow(createEventSchema, req.body ?? {});
     res.status(201).json({ event: presentEvent(eventService.create(input)) });
+  });
+
+  router.put('/:id', requireAdmin, (req, res) => {
+    const id = parseId(req.params.id, 'Event id');
+    const changes = parseOrThrow(updateEventSchema, req.body ?? {});
+    res.json({ event: presentEvent(eventService.update(id, changes)) });
+  });
+
+  router.delete('/:id', requireAdmin, (req, res) => {
+    eventService.delete(parseId(req.params.id, 'Event id'));
+    res.status(204).end();
   });
 
   return router;

@@ -58,3 +58,25 @@ export const createEventSchema = z
   .transform(({ price: amount, ...rest }) => ({ ...rest, priceCents: toCents(amount) }));
 
 export type CreateEventInput = z.output<typeof createEventSchema>;
+
+/**
+ * PUT /api/events/:id - any subset of the details. Seats are deliberately not editable here:
+ * they only change through add-seats, bookings and cancellations, so the count stays traceable.
+ */
+export const updateEventSchema = z
+  .strictObject(
+    { code, name, venue, category, startsAt, price },
+    {
+      error: (issue) =>
+        issue.code === 'unrecognized_keys'
+          ? `Unknown or read-only field(s): ${issue.keys.join(', ')}. Use POST /api/events/:id/add-seats to change seats.`
+          : undefined,
+    },
+  )
+  .partial()
+  .refine((changes) => Object.keys(changes).length > 0, 'Provide at least one field to update')
+  .transform(({ price: amount, ...rest }) =>
+    amount === undefined ? rest : { ...rest, priceCents: toCents(amount) },
+  );
+
+export type UpdateEventInput = z.output<typeof updateEventSchema>;

@@ -1,8 +1,8 @@
 import type { Clock } from '../clock';
 import { isUniqueConstraintError } from '../db/sqliteErrors';
 import type { Event } from '../domain/event';
-import { ConflictError, ValidationError } from '../errors';
-import type { CreateEventInput } from '../http/validation/eventSchemas';
+import { ConflictError, NotFoundError, ValidationError } from '../errors';
+import type { CreateEventInput, UpdateEventInput } from '../http/validation/eventSchemas';
 import type { EventRepository } from '../repositories/eventRepository';
 
 /** Event management and browsing. Enforces the unique-code and future-date rules. */
@@ -24,6 +24,29 @@ export class EventService {
     return this.withUniqueCodeGuard(input.code, () =>
       this.events.create({ ...input, createdAt: now, updatedAt: now }),
     );
+  }
+
+  update(id: number, changes: UpdateEventInput): Event {
+    this.getOrThrow(id);
+    if (changes.startsAt !== undefined) this.assertStartsInFuture(changes.startsAt);
+    if (changes.code !== undefined) this.assertCodeAvailable(changes.code, id);
+
+    const updatedAt = this.clock.now().toISOString();
+    const updated = this.withUniqueCodeGuard(changes.code ?? '', () =>
+      this.events.update(id, { ...changes, updatedAt }),
+    );
+    if (!updated) throw eventNotFound();
+    return updated;
+  }
+
+  delete(id: number): void {
+    if (!this.events.delete(id)) throw eventNotFound();
+  }
+
+  private getOrThrow(id: number): Event {
+    const event = this.events.findById(id);
+    if (!event) throw eventNotFound();
+    return event;
   }
 
   private assertStartsInFuture(startsAt: string): void {
@@ -48,6 +71,10 @@ export class EventService {
       throw error;
     }
   }
+}
+
+export function eventNotFound(): NotFoundError {
+  return new NotFoundError('Event not found', 'EVENT_NOT_FOUND');
 }
 
 function codeTaken(code: string): ConflictError {
