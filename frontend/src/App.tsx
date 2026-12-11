@@ -1,8 +1,9 @@
 import { Route, Routes } from 'react-router';
 import { AuthProvider } from './auth/AuthContext';
 import { Layout } from './components/Layout';
-import { GuestOnly, RequireAuth } from './components/RouteGuards';
+import { GuestOnly, RequireAdmin, RequireAuth } from './components/RouteGuards';
 import { ToastProvider } from './components/Toast';
+import { AdminPage } from './pages/AdminPage';
 import { EventsPage } from './pages/EventsPage';
 import { LoginPage } from './pages/LoginPage';
 import { MyBookingsPage } from './pages/MyBookingsPage';
@@ -23,6 +24,9 @@ export function App() {
             <Route element={<Layout />}>
               <Route index element={<EventsPage />} />
               <Route path="/bookings" element={<MyBookingsPage />} />
+              <Route element={<RequireAdmin />}>
+                <Route path="/admin" element={<AdminPage />} />
+              </Route>
               <Route path="*" element={<NotFoundPage />} />
             </Route>
           </Route>
