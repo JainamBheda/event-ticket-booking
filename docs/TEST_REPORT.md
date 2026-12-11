@@ -4,8 +4,8 @@ Generated on 2026-12-11 with Vitest (v8 coverage). Every test passes.
 
 | Suite | Tests | Statements | Branches | Functions | Lines |
 |---|---|---|---|---|---|
-| Backend (API) | 132 passed (132) | 97.45% | 90.82% | 99.27% | 98.75% |
-| Frontend (SPA) | 51 passed (51) | 89.41% | 82.54% | 88.6% | 92.39% |
+| Backend (API) | 156 passed (156) | 97.2% | 88.69% | 98.86% | 99% |
+| Frontend (SPA) | 74 passed (74) | 90.66% | 84.29% | 89.54% | 93.41% |
 
 To reproduce:
 
@@ -22,14 +22,27 @@ Command: `cd backend && npx vitest run --coverage --reporter=verbose`
 
 | Result | |
 |---|---|
-| Test files | 9 passed (9) |
-| Tests | 132 passed (132) |
-| Statements coverage | 97.45% ( 421/432 ) |
-| Branches coverage | 90.82% ( 188/207 ) |
-| Functions coverage | 99.27% ( 136/137 ) |
-| Lines coverage | 98.75% ( 398/403 ) |
+| Test files | 11 passed (11) |
+| Tests | 156 passed (156) |
+| Statements coverage | 97.2% ( 522/537 ) |
+| Branches coverage | 88.69% ( 204/230 ) |
+| Functions coverage | 98.86% ( 174/176 ) |
+| Lines coverage | 99% ( 496/501 ) |
 
 ### Test cases
+
+<details>
+<summary><code>tests/database.test.ts</code> (7)</summary>
+
+- ✅ database › creates the users, events and bookings tables
+- ✅ database › persists data to a file so it survives a restart
+- ✅ database › enforces foreign keys
+- ✅ database › rolls back every change in a transaction when the work throws
+- ✅ database › upgrades a database created before wallets existed, keeping its data
+- ✅ database › runs a nested transaction as part of the outer one
+- ✅ database › commits the transaction and returns the result of the work
+
+</details>
 
 <details>
 <summary><code>tests/config.test.ts</code> (4)</summary>
@@ -42,13 +55,50 @@ Command: `cd backend && npx vitest run --coverage --reporter=verbose`
 </details>
 
 <details>
-<summary><code>tests/database.test.ts</code> (5)</summary>
+<summary><code>tests/unit/safetyNets.test.ts</code> (5)</summary>
 
-- ✅ database › creates the users, events and bookings tables
-- ✅ database › persists data to a file so it survives a restart
-- ✅ database › enforces foreign keys
-- ✅ database › rolls back every change in a transaction when the work throws
-- ✅ database › commits the transaction and returns the result of the work
+- ✅ isUniqueConstraintError › recognises a real SQLite UNIQUE violation
+- ✅ isUniqueConstraintError › ignores other errors and non-errors
+- ✅ errorHandler › hides unexpected errors behind a generic 500
+- ✅ BookingService with test doubles › reports insufficient seats if another booking took them between the check and the update
+- ✅ BookingService with test doubles › refuses a second cancellation that lost a race to the first
+
+</details>
+
+<details>
+<summary><code>tests/app.test.ts</code> (3)</summary>
+
+- ✅ application shell › reports health on GET /api/health
+- ✅ application shell › returns a JSON 404 error for unknown routes
+- ✅ application shell › returns a JSON 400 error when the request body is malformed JSON
+
+</details>
+
+<details>
+<summary><code>tests/auth.test.ts</code> (22)</summary>
+
+- ✅ POST /api/auth/register › creates a user and returns a token with the public user profile
+- ✅ POST /api/auth/register › never returns or stores the plain-text password
+- ✅ POST /api/auth/register › normalises the email address to trimmed lower case
+- ✅ POST /api/auth/register › always creates a regular user, even if the client asks to be an admin
+- ✅ POST /api/auth/register › rejects an email that is already registered (case-insensitive) with 409
+- ✅ POST /api/auth/register › rejects the request with 400 when name is missing
+- ✅ POST /api/auth/register › rejects the request with 400 when name is blank
+- ✅ POST /api/auth/register › rejects the request with 400 when email is invalid
+- ✅ POST /api/auth/register › rejects the request with 400 when email is missing
+- ✅ POST /api/auth/register › rejects the request with 400 when password is shorter than 8 characters
+- ✅ POST /api/auth/register › rejects the request with 400 when password is missing
+- ✅ POST /api/auth/login › returns a token and the user for valid credentials
+- ✅ POST /api/auth/login › treats the email as case-insensitive
+- ✅ POST /api/auth/login › rejects a wrong password with 401
+- ✅ POST /api/auth/login › gives an unknown email the same 401 as a wrong password, so accounts cannot be probed
+- ✅ POST /api/auth/login › rejects a request without credentials with 400
+- ✅ GET /api/auth/me (token authentication) › returns the current user for a valid bearer token
+- ✅ GET /api/auth/me (token authentication) › rejects a request without a token with 401
+- ✅ GET /api/auth/me (token authentication) › rejects an Authorization header that is not a bearer token with 401
+- ✅ GET /api/auth/me (token authentication) › rejects a token signed with a different secret with 401
+- ✅ GET /api/auth/me (token authentication) › rejects an expired token with 401
+- ✅ GET /api/auth/me (token authentication) › rejects a valid token whose user no longer exists with 401
 
 </details>
 
@@ -59,17 +109,6 @@ Command: `cd backend && npx vitest run --coverage --reporter=verbose`
 - ✅ seedDatabase › adds demo events in the future
 - ✅ seedDatabase › is safe to run more than once
 - ✅ seedDatabase › promotes an existing account with the admin email to admin
-
-</details>
-
-<details>
-<summary><code>tests/unit/safetyNets.test.ts</code> (5)</summary>
-
-- ✅ isUniqueConstraintError › recognises a real SQLite UNIQUE violation
-- ✅ isUniqueConstraintError › ignores other errors and non-errors
-- ✅ errorHandler › hides unexpected errors behind a generic 500
-- ✅ BookingService with test doubles › reports insufficient seats if another booking took them between the check and the update
-- ✅ BookingService with test doubles › refuses a second cancellation that lost a race to the first
 
 </details>
 
@@ -115,11 +154,36 @@ Command: `cd backend && npx vitest run --coverage --reporter=verbose`
 </details>
 
 <details>
-<summary><code>tests/app.test.ts</code> (3)</summary>
+<summary><code>tests/payments.test.ts</code> (11)</summary>
 
-- ✅ application shell › reports health on GET /api/health
-- ✅ application shell › returns a JSON 404 error for unknown routes
-- ✅ application shell › returns a JSON 400 error when the request body is malformed JSON
+- ✅ paying for bookings with the wallet › charges the total to the wallet and records the payment
+- ✅ paying for bookings with the wallet › rejects a booking the wallet cannot cover with 402 and changes nothing
+- ✅ paying for bookings with the wallet › tells the user what the booking costs and what their wallet holds
+- ✅ paying for bookings with the wallet › rejects a booking with an empty wallet
+- ✅ paying for bookings with the wallet › lets the user spend their exact balance
+- ✅ paying for bookings with the wallet › refunds what was paid when a booking is cancelled, even if the price changed
+- ✅ paying for bookings with the wallet › refunds confirmed bookings when an admin deletes the event, but never twice
+- ✅ paying for bookings with the wallet › does not refund a booking that was never paid for (made before wallets existed)
+- ✅ GET /api/admin/revenue › is only available to admins
+- ✅ GET /api/admin/revenue › starts at zero
+- ✅ GET /api/admin/revenue › shows money collected from bookings, refunds paid out and the platform balance
+
+</details>
+
+<details>
+<summary><code>tests/wallet.test.ts</code> (11)</summary>
+
+- ✅ wallet › requires authentication
+- ✅ wallet › starts empty for a new user
+- ✅ wallet › adds demo money and records the top-up
+- ✅ wallet › accumulates top-ups and lists the history newest first
+- ✅ wallet › keeps each user's wallet private
+- ✅ wallet › rejects zero with 400 and leaves the balance unchanged
+- ✅ wallet › rejects a negative amount with 400 and leaves the balance unchanged
+- ✅ wallet › rejects more than two decimals with 400 and leaves the balance unchanged
+- ✅ wallet › rejects a string with 400 and leaves the balance unchanged
+- ✅ wallet › rejects more than the ₹1,00,000 top-up limit with 400 and leaves the balance unchanged
+- ✅ wallet › rejects nothing with 400 and leaves the balance unchanged
 
 </details>
 
@@ -189,57 +253,33 @@ Command: `cd backend && npx vitest run --coverage --reporter=verbose`
 
 </details>
 
-<details>
-<summary><code>tests/auth.test.ts</code> (22)</summary>
-
-- ✅ POST /api/auth/register › creates a user and returns a token with the public user profile
-- ✅ POST /api/auth/register › never returns or stores the plain-text password
-- ✅ POST /api/auth/register › normalises the email address to trimmed lower case
-- ✅ POST /api/auth/register › always creates a regular user, even if the client asks to be an admin
-- ✅ POST /api/auth/register › rejects an email that is already registered (case-insensitive) with 409
-- ✅ POST /api/auth/register › rejects the request with 400 when name is missing
-- ✅ POST /api/auth/register › rejects the request with 400 when name is blank
-- ✅ POST /api/auth/register › rejects the request with 400 when email is invalid
-- ✅ POST /api/auth/register › rejects the request with 400 when email is missing
-- ✅ POST /api/auth/register › rejects the request with 400 when password is shorter than 8 characters
-- ✅ POST /api/auth/register › rejects the request with 400 when password is missing
-- ✅ POST /api/auth/login › returns a token and the user for valid credentials
-- ✅ POST /api/auth/login › treats the email as case-insensitive
-- ✅ POST /api/auth/login › rejects a wrong password with 401
-- ✅ POST /api/auth/login › gives an unknown email the same 401 as a wrong password, so accounts cannot be probed
-- ✅ POST /api/auth/login › rejects a request without credentials with 400
-- ✅ GET /api/auth/me (token authentication) › returns the current user for a valid bearer token
-- ✅ GET /api/auth/me (token authentication) › rejects a request without a token with 401
-- ✅ GET /api/auth/me (token authentication) › rejects an Authorization header that is not a bearer token with 401
-- ✅ GET /api/auth/me (token authentication) › rejects a token signed with a different secret with 401
-- ✅ GET /api/auth/me (token authentication) › rejects an expired token with 401
-- ✅ GET /api/auth/me (token authentication) › rejects a valid token whose user no longer exists with 401
-
-</details>
-
 ### Coverage by file
 
 ```text
 -------------------|---------|----------|---------|---------|-------------------
 File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s 
 -------------------|---------|----------|---------|---------|-------------------
-All files          |   97.45 |    90.82 |   99.27 |   98.75 |                   
- src               |   97.87 |    92.68 |    92.3 |   97.82 |                   
-  app.ts           |     100 |     62.5 |     100 |     100 | 38-49             
+All files          |    97.2 |    88.69 |   98.86 |      99 |                   
+ src               |   98.11 |    92.85 |   92.85 |   98.07 |                   
+  app.ts           |     100 |     62.5 |     100 |     100 | 42-56             
   clock.ts         |      50 |      100 |       0 |      50 | 10                
  src/auth          |   88.23 |    66.66 |     100 |     100 |                   
   tokenService.ts  |   85.71 |    66.66 |     100 |     100 | 41-44             
- src/http          |      80 |       50 |     100 |     100 |                   
+ src/http          |   85.71 |       50 |     100 |     100 |                   
   ...estContext.ts |   66.66 |       50 |     100 |     100 | 17                
  src/http/routes   |     100 |       50 |     100 |     100 |                   
   authRoutes.ts    |     100 |       50 |     100 |     100 | 12-18             
   eventRoutes.ts   |     100 |       50 |     100 |     100 | 36-60             
+  walletRoutes.ts  |     100 |       50 |     100 |     100 | 23                
  ...ttp/validation |     100 |    97.36 |     100 |     100 |                   
   eventSchemas.ts  |     100 |       96 |     100 |     100 | 71                
- src/services      |   93.39 |    88.88 |     100 |   95.65 |                   
+ src/repositories  |     100 |    96.42 |     100 |     100 |                   
+  ...Repository.ts |     100 |       75 |     100 |     100 | 71                
+ src/services      |   92.71 |    83.33 |   97.77 |   96.96 |                   
   authService.ts   |      85 |       80 |     100 |   89.47 | 42-43             
-  ...ingService.ts |     100 |    95.45 |     100 |     100 | 110               
-  eventService.ts  |   90.69 |    86.36 |     100 |   94.28 | 84-85             
+  ...ingService.ts |   98.03 |    91.66 |     100 |     100 | 109,144           
+  eventService.ts  |      88 |    79.16 |   94.11 |      95 | 100-101           
+  walletService.ts |   96.66 |       75 |     100 |     100 | 55,109            
 -------------------|---------|----------|---------|---------|-------------------
 ```
 
@@ -249,12 +289,12 @@ Command: `cd frontend && npx vitest run --coverage --reporter=verbose`
 
 | Result | |
 |---|---|
-| Test files | 10 passed (10) |
-| Tests | 51 passed (51) |
-| Statements coverage | 89.41% ( 456/510 ) |
-| Branches coverage | 82.54% ( 227/275 ) |
-| Functions coverage | 88.6% ( 171/193 ) |
-| Lines coverage | 92.39% ( 413/447 ) |
+| Test files | 11 passed (11) |
+| Tests | 74 passed (74) |
+| Statements coverage | 90.66% ( 573/632 ) |
+| Branches coverage | 84.29% ( 306/363 ) |
+| Functions coverage | 89.54% ( 197/220 ) |
+| Lines coverage | 93.41% ( 525/562 ) |
 
 ### Test cases
 
@@ -271,21 +311,25 @@ Command: `cd frontend && npx vitest run --coverage --reporter=verbose`
 </details>
 
 <details>
-<summary><code>src/api/endpoints.test.ts</code> (3)</summary>
+<summary><code>src/api/endpoints.test.ts</code> (5)</summary>
 
 - ✅ API endpoints › auth endpoints post credentials and unwrap the profile
 - ✅ API endpoints › event endpoints use the documented paths and unwrap their payloads
 - ✅ API endpoints › booking endpoints list and cancel the current user bookings
+- ✅ API endpoints › wallet endpoints read the balance and add demo money
+- ✅ API endpoints › the admin revenue endpoint returns the platform totals
 
 </details>
 
 <details>
-<summary><code>src/lib/format.test.ts</code> (4)</summary>
+<summary><code>src/lib/format.test.ts</code> (6)</summary>
 
 - ✅ formatPrice › formats whole rupees without decimals, using Indian digit grouping
 - ✅ formatPrice › keeps paise when present
 - ✅ formatPrice › shows free events as Free
 - ✅ datetime-local conversion › round-trips between an ISO timestamp and a datetime-local input value
+- ✅ formatMoney › always shows an amount, including zero
+- ✅ formatMoney › can show the sign of a ledger entry
 
 </details>
 
@@ -311,7 +355,7 @@ Command: `cd frontend && npx vitest run --coverage --reporter=verbose`
 </details>
 
 <details>
-<summary><code>src/components/BookingDialog.test.tsx</code> (6)</summary>
+<summary><code>src/components/BookingDialog.test.tsx</code> (9)</summary>
 
 - ✅ BookingDialog › starts with one ticket and shows its price as the total
 - ✅ BookingDialog › updates the total as tickets are added
@@ -319,6 +363,9 @@ Command: `cd frontend && npx vitest run --coverage --reporter=verbose`
 - ✅ BookingDialog › flags a typed ticket count that is out of range and blocks confirming
 - ✅ BookingDialog › confirms the chosen number of tickets
 - ✅ BookingDialog › shows the server error if the booking fails
+- ✅ BookingDialog › shows the wallet balance and what is left after paying
+- ✅ BookingDialog › blocks paying more than the wallet holds and links to the wallet
+- ✅ BookingDialog › lets the server decide while the balance is still unknown
 
 </details>
 
@@ -335,10 +382,25 @@ Command: `cd frontend && npx vitest run --coverage --reporter=verbose`
 </details>
 
 <details>
-<summary><code>src/pages/AdminPage.test.tsx</code> (7)</summary>
+<summary><code>src/pages/EventsPage.test.tsx</code> (7)</summary>
+
+- ✅ EventsPage › lists the upcoming events
+- ✅ EventsPage › searches with the filters the user filled in
+- ✅ EventsPage › filters by category straight from the category chips
+- ✅ EventsPage › says so when nothing matches
+- ✅ EventsPage › books tickets and refreshes the list
+- ✅ EventsPage › refreshes the wallet balance after paying for a booking
+- ✅ EventsPage › asks the user to add money when the wallet cannot cover the tickets
+
+</details>
+
+<details>
+<summary><code>src/pages/AdminPage.test.tsx</code> (9)</summary>
 
 - ✅ AdminPage access › keeps regular users out and hides the Admin link
 - ✅ AdminPage › lists events with their code, price and seats
+- ✅ AdminPage › shows the money collected from bookings, refunds paid out and the net balance
+- ✅ AdminPage › says when no payments have come in yet
 - ✅ AdminPage › creates an event from the form
 - ✅ AdminPage › shows the server error when the event code is already taken
 - ✅ AdminPage › edits an event without sending the seat count
@@ -348,24 +410,31 @@ Command: `cd frontend && npx vitest run --coverage --reporter=verbose`
 </details>
 
 <details>
-<summary><code>src/pages/EventsPage.test.tsx</code> (5)</summary>
-
-- ✅ EventsPage › lists the upcoming events
-- ✅ EventsPage › searches with the filters the user filled in
-- ✅ EventsPage › filters by category straight from the category chips
-- ✅ EventsPage › says so when nothing matches
-- ✅ EventsPage › books tickets and refreshes the list
-
-</details>
-
-<details>
-<summary><code>src/pages/MyBookingsPage.test.tsx</code> (5)</summary>
+<summary><code>src/pages/MyBookingsPage.test.tsx</code> (6)</summary>
 
 - ✅ MyBookingsPage › lists the user's bookings with tickets, total and status
 - ✅ MyBookingsPage › offers Cancel only on bookings that can still be cancelled
 - ✅ MyBookingsPage › cancels a booking after confirmation and refreshes the list
+- ✅ MyBookingsPage › does not promise a refund when nothing was paid
 - ✅ MyBookingsPage › keeps the booking when the user backs out of the confirmation
 - ✅ MyBookingsPage › invites the user to browse events when they have no bookings
+
+</details>
+
+<details>
+<summary><code>src/pages/WalletPage.test.tsx</code> (11)</summary>
+
+- ✅ WalletPage › shows the balance, says the money is for demo only, and lists the history
+- ✅ WalletPage › says when there are no transactions yet
+- ✅ WalletPage › adds ₹2,000 with one click
+- ✅ WalletPage › adds ₹5,000 with one click
+- ✅ WalletPage › adds ₹10,000 with one click
+- ✅ WalletPage › adds a custom amount
+- ✅ WalletPage › rejects a custom amount of 0 without calling the API
+- ✅ WalletPage › rejects a custom amount of 200000 without calling the API
+- ✅ WalletPage › rejects a custom amount of 10.555 without calling the API
+- ✅ WalletPage › shows the server error if adding money fails
+- ✅ WalletPage › is reachable from the balance shown in the header
 
 </details>
 
@@ -375,30 +444,34 @@ Command: `cd frontend && npx vitest run --coverage --reporter=verbose`
 -------------------|---------|----------|---------|---------|-------------------
 File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s 
 -------------------|---------|----------|---------|---------|-------------------
-All files          |   89.41 |    82.54 |    88.6 |   92.39 |                   
- src/api           |   98.38 |    93.75 |   96.55 |     100 |                   
+All files          |   90.66 |    84.29 |   89.54 |   93.41 |                   
+ src/api           |   98.48 |    93.75 |   96.77 |     100 |                   
   client.ts        |   97.29 |    93.75 |    87.5 |     100 | 78-79             
  src/auth          |    92.1 |       70 |    92.3 |   96.96 |                   
   AuthContext.tsx  |    92.1 |       70 |    92.3 |   96.96 | 23                
- src/components    |   87.77 |    84.24 |   87.05 |   92.53 |                   
+ src/components    |   88.16 |    87.15 |   86.95 |   92.62 |                   
   ...atsDialog.tsx |   77.77 |    77.77 |     100 |   77.77 | 24-25,32-33       
   BookingCard.tsx  |     100 |    91.66 |     100 |     100 | 61                
-  ...ingDialog.tsx |   95.23 |    88.46 |   85.71 |   95.23 | 71                
+  ...ingDialog.tsx |      96 |    93.02 |   85.71 |      96 | 81                
   ...irmDialog.tsx |   77.77 |    83.33 |     100 |   77.77 | 35-36             
   EventFilters.tsx |   85.71 |    83.33 |   76.92 |   88.88 | 76-142            
   ...ormDialog.tsx |   80.39 |    82.69 |    90.9 |      90 | 47,55,60,99       
   FormError.tsx    |     100 |    83.33 |     100 |     100 | 26                
-  Layout.tsx       |     100 |     87.5 |     100 |     100 | 14                
+  Layout.tsx       |     100 |    91.66 |     100 |     100 | 31                
   Modal.tsx        |    90.9 |    85.71 |     100 |     100 | 20                
   Toast.tsx        |   73.07 |       50 |   53.84 |   89.47 | 27,70             
- src/lib           |   91.66 |    84.61 |   88.88 |    90.9 |                   
-  format.ts        |   86.66 |    66.66 |    87.5 |   84.61 | 57-58             
- src/pages         |   87.17 |    75.67 |   85.71 |   88.57 |                   
-  AdminPage.tsx    |   88.09 |    88.23 |      84 |   86.11 | ...59,166,175,184 
-  EventsPage.tsx   |   84.37 |    77.27 |      80 |   87.09 | 43,82-83,121      
+  icons.tsx        |   97.29 |      100 |   94.73 |   97.29 | 125               
+ src/lib           |    93.1 |       88 |      90 |    92.3 |                   
+  format.ts        |      90 |    83.33 |   88.88 |   88.23 | 68-69             
+ src/pages         |   90.04 |    80.19 |   87.87 |   91.14 |                   
+  AdminPage.tsx    |   88.23 |    88.23 |   84.61 |   86.66 | ...76,183,192,201 
+  EventsPage.tsx   |   85.71 |       75 |      80 |   88.23 | 45,90-91,134      
   LoginPage.tsx    |     100 |    66.66 |     100 |     100 | 23                
-  ...kingsPage.tsx |   92.85 |       80 |     100 |      96 | 24                
+  ...kingsPage.tsx |   93.54 |    82.35 |     100 |   96.42 | 26                
   NotFoundPage.tsx |       0 |      100 |       0 |       0 | 4                 
   RegisterPage.tsx |   79.41 |    57.14 |   85.71 |   82.14 | 48-54             
+  WalletPage.tsx   |     100 |    95.65 |     100 |     100 | 60                
+ src/wallet        |   92.85 |     62.5 |     100 |   97.36 |                   
+  ...etContext.tsx |   92.85 |     62.5 |     100 |   97.36 | 46                
 -------------------|---------|----------|---------|---------|-------------------
 ```
