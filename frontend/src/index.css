@@ -2,64 +2,74 @@
 
 /*
  * Colour system: the 90 / 10 rule.
- *   Navy  - text, headers and dark surfaces       } the two colours that do 90% of the work
- *   Cream - page background, cards and borders    }
- *   Coral - the 10% accent, reserved for what people should click (primary actions, active
- *           states, key highlights). If everything is coral, nothing is.
- * Red is kept only for errors and destructive actions.
+ *   Ink   - black shades: text, header, hero and dark surfaces  } the two colours that do 90%
+ *   Paper - white shades: page background, cards and borders    } of the work
+ *   Lime  - the 10% accent, reserved for what people should act on (primary buttons, active
+ *           navigation, highlights). If everything is lime, nothing is.
+ * Lime is a background colour (with black text on it), never thin text on white, where it
+ * would be unreadable. Red is kept only for errors and destructive actions.
  */
 @theme {
   --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Space Grotesk', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
 
-  --color-navy-50: #f2f4f9;
-  --color-navy-100: #e3e8f2;
-  --color-navy-200: #c6cfe2;
-  --color-navy-300: #9aa8c6;
-  --color-navy-400: #6c7da3;
-  --color-navy-500: #4c5e85;
-  --color-navy-600: #36466b;
-  --color-navy-700: #263457;
-  --color-navy-800: #1a2645;
-  --color-navy-900: #121c36;
-  --color-navy-950: #0b1226;
+  --color-ink-50: #f5f5f4;
+  --color-ink-100: #e9e9e7;
+  --color-ink-200: #d4d4d1;
+  --color-ink-300: #b2b2ae;
+  --color-ink-400: #8a8a85;
+  --color-ink-500: #6a6a65;
+  --color-ink-600: #4e4e4a;
+  --color-ink-700: #383835;
+  --color-ink-800: #242422;
+  --color-ink-900: #161615;
+  --color-ink-950: #0a0a0a;
 
-  --color-cream-50: #fffdf8;
-  --color-cream-100: #fbf7ee;
-  --color-cream-200: #f4ecdc;
-  --color-cream-300: #eadfc8;
-  --color-cream-400: #dccaa5;
+  --color-paper-50: #ffffff;
+  --color-paper-100: #f7f7f5;
+  --color-paper-200: #efefec;
+  --color-paper-300: #e3e3df;
+  --color-paper-400: #cfcfca;
 
-  --color-coral-50: #fff4f1;
-  --color-coral-100: #ffe4dd;
-  --color-coral-200: #ffc8ba;
-  --color-coral-300: #ffa48f;
-  --color-coral-400: #ff8268;
-  --color-coral-500: #f9664c;
-  --color-coral-600: #e44d33;
-  --color-coral-700: #c13b25;
+  --color-lime-50: #f9ffe8;
+  --color-lime-100: #f0ffc4;
+  --color-lime-200: #e2fe94;
+  --color-lime-300: #d4fb62;
+  --color-lime-400: #c6f432;
+  --color-lime-500: #aee01a;
+  --color-lime-600: #87b40f;
+  --color-lime-700: #4f7309;
 }
 
 @layer base {
   body {
-    @apply bg-cream-100 text-navy-800 antialiased;
+    @apply bg-paper-100 text-ink-800 antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
   }
 }
 
 /* Small design-system utilities shared by every page. */
 @utility btn {
   @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition
-    focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral-500
+    focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-950
     disabled:cursor-not-allowed disabled:opacity-50;
 }
 
-/* The accent: coral with navy text (6:1 contrast), so the main action on every screen stands out. */
+/* The accent: lime with black text (15:1 contrast), so the main action on every screen stands out. */
 @utility btn-primary {
-  @apply btn bg-coral-500 font-bold text-navy-950 shadow-md shadow-coral-500/25
-    hover:bg-coral-400 disabled:bg-navy-200 disabled:text-navy-500 disabled:shadow-none;
+  @apply btn bg-lime-400 font-bold text-ink-950 shadow-[0_8px_24px_-8px] shadow-lime-500/70
+    hover:-translate-y-px hover:bg-lime-300 active:translate-y-0
+    disabled:translate-y-0 disabled:bg-ink-200 disabled:text-ink-500 disabled:shadow-none;
 }
 
 @utility btn-secondary {
-  @apply btn border border-cream-300 bg-cream-50 text-navy-700 hover:border-navy-300 hover:bg-cream-200;
+  @apply btn border border-ink-200 bg-paper-50 text-ink-800 hover:border-ink-950 hover:text-ink-950;
 }
 
 @utility btn-danger {
@@ -67,14 +77,31 @@
 }
 
 @utility input {
-  @apply w-full rounded-xl border border-cream-300 bg-white px-3.5 py-2.5 text-sm text-navy-800 shadow-sm
-    placeholder:text-navy-300 focus:border-navy-400 focus:ring-4 focus:ring-coral-100 focus:outline-none;
+  @apply w-full rounded-xl border border-paper-400 bg-paper-50 px-3.5 py-2.5 text-sm text-ink-900 shadow-sm
+    placeholder:text-ink-300 focus:border-ink-950 focus:ring-4 focus:ring-lime-300/60 focus:outline-none;
 }
 
 @utility label {
-  @apply mb-1.5 block text-sm font-medium text-navy-700;
+  @apply mb-1.5 block text-sm font-semibold text-ink-700;
 }
 
 @utility card {
-  @apply rounded-2xl border border-cream-300 bg-cream-50 shadow-sm shadow-navy-900/5;
+  @apply rounded-2xl border border-paper-300 bg-paper-50 shadow-sm shadow-ink-950/5;
+}
+
+/* Text link on light backgrounds: black text, lime underline that fills in on hover. */
+@utility link {
+  @apply font-semibold text-ink-950 underline decoration-lime-500 decoration-2 underline-offset-4 transition
+    hover:bg-lime-300 hover:decoration-ink-950;
+}
+
+/* Highlighter-pen effect for a key word in a headline. */
+@utility highlight {
+  @apply rounded-md bg-lime-400 px-1.5 text-ink-950 [box-decoration-break:clone];
+}
+
+/* Subtle dot grid for dark surfaces (hero, sign-in panel, wallet cards). */
+@utility dot-grid {
+  background-image: radial-gradient(rgb(255 255 255 / 0.09) 1px, transparent 1px);
+  background-size: 18px 18px;
 }

@@ -55,12 +55,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             role="status"
             className={`pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl border px-4 py-3 text-sm shadow-lg ${
               toast.kind === 'success'
-                ? 'border-navy-900 bg-navy-900 text-cream-50'
+                ? 'border-ink-900 bg-ink-900 text-paper-50'
                 : 'border-red-200 bg-red-50 text-red-900'
             }`}
           >
             {toast.kind === 'success' ? (
-              <CheckIcon className="mt-0.5 shrink-0 text-coral-400" />
+              <CheckIcon className="mt-0.5 shrink-0 text-lime-400" />
             ) : (
               <AlertIcon className="mt-0.5 shrink-0 text-red-700" />
             )}

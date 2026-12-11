@@ -112,9 +112,9 @@ export function RegisterPage() {
         <button type="submit" className="btn-primary w-full py-3" disabled={submitting}>
           {submitting ? 'Creating account...' : 'Create account'}
         </button>
-        <p className="text-center text-sm text-navy-500">
+        <p className="text-center text-sm text-ink-500">
           Already have an account?{' '}
-          <Link to="/login" className="font-semibold text-coral-700 hover:text-coral-600">
+          <Link to="/login" className="link">
             Log in
           </Link>
         </p>

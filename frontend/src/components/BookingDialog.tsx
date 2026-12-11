@@ -61,12 +61,12 @@ export function BookingDialog({ event, walletBalance = null, onConfirm, onClose 
   return (
     <Modal title={event.name} eyebrow="Book tickets" onClose={onClose}>
       <div className="space-y-5">
-        <ul className="space-y-1.5 rounded-2xl bg-cream-100 p-4 text-sm text-navy-600">
+        <ul className="space-y-1.5 rounded-2xl bg-paper-100 p-4 text-sm text-ink-600">
           <li className="flex items-center gap-2">
-            <CalendarIcon className="text-navy-400" /> {formatDateTime(event.startsAt)}
+            <CalendarIcon className="text-ink-400" /> {formatDateTime(event.startsAt)}
           </li>
           <li className="flex items-center gap-2">
-            <MapPinIcon className="text-navy-400" /> {event.venue}
+            <MapPinIcon className="text-ink-400" /> {event.venue}
           </li>
         </ul>
 
@@ -108,43 +108,43 @@ export function BookingDialog({ event, walletBalance = null, onConfirm, onClose 
           </div>
           <p
             id="ticket-help"
-            className={`mt-2 text-xs ${validationMessage ? 'font-medium text-red-700' : 'text-navy-500'}`}
+            className={`mt-2 text-xs ${validationMessage ? 'font-medium text-red-700' : 'text-ink-500'}`}
           >
             {validationMessage ?? `${maxTickets} seat${maxTickets === 1 ? '' : 's'} left at ${formatPrice(event.price)} each`}
           </p>
         </div>
 
-        <div className="flex items-center justify-between rounded-2xl border border-cream-300 bg-cream-200 px-4 py-3">
-          <span className="text-sm font-medium text-navy-600">Total</span>
-          <span data-testid="booking-total" className="text-2xl font-extrabold text-navy-900">
+        <div className="flex items-center justify-between rounded-2xl border border-paper-300 bg-paper-200 px-4 py-3">
+          <span className="text-sm font-medium text-ink-600">Total</span>
+          <span data-testid="booking-total" className="font-display text-2xl font-bold text-ink-900">
             {formatPrice(total)}
           </span>
         </div>
 
         {walletBalance !== null && (
-          <div className="rounded-2xl border border-cream-300 px-4 py-3 text-sm">
+          <div className="rounded-2xl border border-paper-300 px-4 py-3 text-sm">
             <dl className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <dt className="flex items-center gap-2 text-navy-600">
-                  <WalletIcon className="text-navy-400" /> Wallet balance
+                <dt className="flex items-center gap-2 text-ink-600">
+                  <WalletIcon className="text-ink-400" /> Wallet balance
                 </dt>
-                <dd data-testid="wallet-balance-before" className="font-semibold text-navy-900">
+                <dd data-testid="wallet-balance-before" className="font-semibold text-ink-900">
                   {formatMoney(walletBalance)}
                 </dd>
               </div>
               {shortfall === 0 && balanceAfter !== null && (
                 <div className="flex items-center justify-between">
-                  <dt className="text-navy-600">After this booking</dt>
-                  <dd data-testid="wallet-balance-after" className="font-semibold text-navy-900">
+                  <dt className="text-ink-600">After this booking</dt>
+                  <dd data-testid="wallet-balance-after" className="font-semibold text-ink-900">
                     {formatMoney(balanceAfter)}
                   </dd>
                 </div>
               )}
             </dl>
             {shortfall > 0 && (
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-coral-50 px-3 py-2 text-navy-800 ring-1 ring-coral-200">
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-lime-100 px-3 py-2 text-ink-900 ring-1 ring-lime-400">
                 <p>Not enough money: add {formatMoney(shortfall)} more to your wallet to book.</p>
-                <Link to="/wallet" className="font-bold text-coral-700 underline underline-offset-2 hover:text-coral-600">
+                <Link to="/wallet" className="link">
                   Add money
                 </Link>
               </div>

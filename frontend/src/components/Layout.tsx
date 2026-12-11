@@ -5,8 +5,8 @@ import { useWallet } from '../wallet/WalletContext';
 import { LogOutIcon, TicketIcon, WalletIcon } from './icons';
 
 function navClass({ isActive }: { isActive: boolean }) {
-  return `rounded-lg px-3 py-2 text-sm font-semibold transition ${
-    isActive ? 'bg-navy-900 text-cream-50' : 'text-navy-600 hover:bg-cream-200 hover:text-navy-900'
+  return `rounded-full px-3.5 py-1.5 text-sm font-semibold whitespace-nowrap transition ${
+    isActive ? 'bg-lime-400 text-ink-950' : 'text-ink-300 hover:bg-ink-800 hover:text-paper-50'
   }`;
 }
 
@@ -32,9 +32,9 @@ function WalletChip({ isAdmin }: { isAdmin: boolean }) {
     <Link
       to="/wallet"
       aria-label={balance === null ? `${name} loading` : `${name} ${formatMoney(balance)}`}
-      className="flex items-center gap-1.5 rounded-full border border-navy-900 bg-navy-900 px-3 py-1.5 text-sm font-bold text-cream-50 transition hover:bg-navy-700"
+      className="flex items-center gap-1.5 rounded-full border border-ink-700 bg-ink-900 px-3 py-1.5 text-sm font-bold text-paper-50 transition hover:border-lime-400"
     >
-      <WalletIcon className="size-4 text-coral-400" />
+      <WalletIcon className="size-4 text-lime-400" />
       <span>{balance === null ? '…' : formatMoney(balance)}</span>
     </Link>
   );
@@ -52,13 +52,13 @@ export function Layout() {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-30 border-b border-cream-300/70 bg-cream-50/85 backdrop-blur">
+      <header className="sticky top-0 z-30 border-b border-ink-800 bg-ink-950/95 text-paper-50 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:px-6">
           <Link
             to={isAdmin ? '/admin' : '/'}
-            className="flex items-center gap-2 text-lg font-extrabold tracking-tight text-navy-900"
+            className="flex items-center gap-2 font-display text-lg font-bold tracking-tight text-paper-50"
           >
-            <span className="grid size-9 place-items-center rounded-xl bg-coral-500 text-navy-950 shadow-md">
+            <span className="grid size-9 place-items-center rounded-xl bg-lime-400 text-ink-950 shadow-[0_0_24px_-4px] shadow-lime-400/60">
               <TicketIcon className="size-5" />
             </span>
             <span className="hidden sm:inline">TicketNest</span>
@@ -75,16 +75,21 @@ export function Layout() {
           <div className="ml-auto flex items-center gap-3">
             <WalletChip isAdmin={isAdmin} />
             <div className="hidden text-right leading-tight md:block">
-              <p className="text-sm font-semibold text-navy-800">{user?.name}</p>
-              <p className="text-xs text-navy-500">{isAdmin ? 'Administrator' : user?.email}</p>
+              <p className="text-sm font-semibold text-paper-50">{user?.name}</p>
+              <p className="text-xs text-ink-400">{isAdmin ? 'Administrator' : user?.email}</p>
             </div>
             <span
               aria-hidden="true"
-              className="grid size-9 place-items-center rounded-full bg-cream-200 text-xs font-bold text-navy-800 ring-1 ring-cream-400"
+              className="grid size-9 place-items-center rounded-full bg-ink-800 text-xs font-bold text-paper-50 ring-1 ring-ink-700"
             >
               {initials}
             </span>
-            <button type="button" onClick={logout} className="btn-secondary px-3" title="Log out">
+            <button
+              type="button"
+              onClick={logout}
+              className="btn border border-ink-700 px-3 text-ink-200 hover:border-paper-50 hover:text-paper-50"
+              title="Log out"
+            >
               <LogOutIcon />
               <span className="sr-only sm:not-sr-only">Log out</span>
             </button>
@@ -96,7 +101,8 @@ export function Layout() {
         <Outlet />
       </main>
 
-      <footer className="border-t border-cream-300 py-6 text-center text-xs text-navy-500">
+      <footer className="border-t border-ink-800 bg-ink-950 py-6 text-center text-xs text-ink-400">
+        <span className="mr-1.5 inline-block size-1.5 rounded-full bg-lime-400 align-middle" aria-hidden="true" />
         TicketNest - book concerts, conferences, sports and more.
       </footer>
     </div>

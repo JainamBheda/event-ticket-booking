@@ -40,7 +40,7 @@ export function ConfirmDialog({
   return (
     <Modal title={title} onClose={onClose}>
       <div className="space-y-5">
-        <div className="text-sm text-navy-600">{children}</div>
+        <div className="text-sm text-ink-600">{children}</div>
         <FormError message={error} />
         <div className="flex gap-3">
           <button type="button" className="btn-secondary flex-1" onClick={onClose} disabled={busy}>

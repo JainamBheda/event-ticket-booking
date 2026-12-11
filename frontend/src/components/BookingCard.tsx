@@ -10,12 +10,12 @@ interface BookingCardProps {
 
 function statusBadge(booking: Booking): { label: string; className: string } {
   if (booking.status === 'cancelled') {
-    return { label: 'Cancelled', className: 'bg-cream-200 text-navy-500 ring-cream-300' };
+    return { label: 'Cancelled', className: 'bg-paper-200 text-ink-500 ring-paper-300' };
   }
   if (!booking.canCancel) {
-    return { label: 'Event started', className: 'bg-navy-50 text-navy-600 ring-navy-100' };
+    return { label: 'Event started', className: 'bg-ink-50 text-ink-600 ring-ink-100' };
   }
-  return { label: 'Confirmed', className: 'bg-navy-900 text-cream-50 ring-navy-900' };
+  return { label: 'Confirmed', className: 'bg-ink-900 text-paper-50 ring-ink-900' };
 }
 
 /** One booking, styled like a ticket stub. Cancel is offered only while the server allows it. */
@@ -27,49 +27,49 @@ export function BookingCard({ booking, onCancel }: BookingCardProps) {
   return (
     <article className={`card flex flex-col overflow-hidden sm:flex-row ${muted ? 'opacity-75' : ''}`}>
       <div
-        className={`flex items-center gap-3 bg-linear-to-br ${style.banner} px-5 py-4 text-cream-50 sm:w-44 sm:flex-col sm:items-start sm:justify-center`}
+        className={`flex items-center gap-3 bg-linear-to-br ${style.banner} px-5 py-4 text-paper-50 sm:w-44 sm:flex-col sm:items-start sm:justify-center`}
       >
         <span className="text-3xl" aria-hidden="true">
           {style.emoji}
         </span>
         <div>
-          <p className="text-xs font-semibold text-cream-200 uppercase">{style.label}</p>
+          <p className="text-xs font-semibold text-paper-200 uppercase">{style.label}</p>
           <p className="text-sm font-bold">{formatDate(booking.event.startsAt)}</p>
         </div>
       </div>
 
       <div className="relative flex flex-1 flex-col gap-4 p-5 sm:flex-row sm:items-center">
         {/* Perforation between stub and body */}
-        <div className="absolute top-0 bottom-0 left-0 hidden border-l-2 border-dashed border-cream-300 sm:block" />
+        <div className="absolute top-0 bottom-0 left-0 hidden border-l-2 border-dashed border-paper-300 sm:block" />
 
         <div className="min-w-0 flex-1 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-lg font-bold text-navy-900">{booking.event.name}</h3>
+            <h3 className="text-lg font-bold text-ink-900">{booking.event.name}</h3>
             <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${badge.className}`}>
               {badge.label}
             </span>
           </div>
-          <ul className="space-y-1 text-sm text-navy-600">
+          <ul className="space-y-1 text-sm text-ink-600">
             <li className="flex items-center gap-2">
-              <CalendarIcon className="text-navy-400" /> {formatDateTime(booking.event.startsAt)}
+              <CalendarIcon className="text-ink-400" /> {formatDateTime(booking.event.startsAt)}
             </li>
             <li className="flex items-center gap-2">
-              <MapPinIcon className="text-navy-400" /> <span className="truncate">{booking.event.venue}</span>
+              <MapPinIcon className="text-ink-400" /> <span className="truncate">{booking.event.venue}</span>
             </li>
             <li className="flex items-center gap-2">
-              <TicketIcon className="text-navy-400" />
+              <TicketIcon className="text-ink-400" />
               {booking.tickets} ticket{booking.tickets === 1 ? '' : 's'} x {formatPrice(booking.unitPrice)}
             </li>
           </ul>
-          <p className="text-xs text-navy-400">
+          <p className="text-xs text-ink-400">
             Booking #{booking.id} - booked {formatDateTime(booking.bookedAt)}
           </p>
         </div>
 
         <div className="flex items-center justify-between gap-4 sm:flex-col sm:items-end">
           <div className="sm:text-right">
-            <p className="text-xs text-navy-500">Total paid</p>
-            <p className={`text-2xl font-extrabold ${muted ? 'text-navy-400 line-through' : 'text-navy-900'}`}>
+            <p className="text-xs text-ink-500">Total paid</p>
+            <p className={`font-display text-2xl font-bold ${muted ? 'text-ink-400 line-through' : 'text-ink-900'}`}>
               {formatPrice(booking.totalPrice)}
             </p>
           </div>

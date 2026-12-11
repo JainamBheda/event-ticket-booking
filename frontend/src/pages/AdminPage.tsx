@@ -59,8 +59,8 @@ export function AdminPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-navy-900">Manage events</h1>
-          <p className="mt-1 text-navy-500">Create, update and remove upcoming events, and add seats.</p>
+          <h1 className="font-display text-3xl font-bold tracking-tight text-ink-900">Manage events</h1>
+          <p className="mt-1 text-ink-500">Create, update and remove upcoming events, and add seats.</p>
         </div>
         <button type="button" className="btn-primary" onClick={() => setDialog({ kind: 'create' })}>
           <PlusIcon /> New event
@@ -74,8 +74,8 @@ export function AdminPage() {
           ['Sold out', soldOut],
         ].map(([label, value]) => (
           <div key={label} className="card p-5">
-            <dt className="text-sm text-navy-500">{label}</dt>
-            <dd className="mt-1 text-3xl font-extrabold text-navy-900">{value}</dd>
+            <dt className="text-sm text-ink-500">{label}</dt>
+            <dd className="mt-1 font-display text-3xl font-bold text-ink-900">{value}</dd>
           </div>
         ))}
       </dl>
@@ -85,7 +85,7 @@ export function AdminPage() {
       <div className="card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] text-left text-sm">
-            <thead className="bg-cream-100 text-xs font-semibold tracking-wide text-navy-500 uppercase">
+            <thead className="bg-paper-100 text-xs font-semibold tracking-wide text-ink-500 uppercase">
               <tr>
                 <th scope="col" className="px-5 py-3">Event</th>
                 <th scope="col" className="px-5 py-3">Code</th>
@@ -98,16 +98,16 @@ export function AdminPage() {
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-cream-200">
+            <tbody className="divide-y divide-paper-200">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="px-5 py-10 text-center text-navy-400">
+                  <td colSpan={7} className="px-5 py-10 text-center text-ink-400">
                     Loading events...
                   </td>
                 </tr>
               ) : events.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-5 py-10 text-center text-navy-500">
+                  <td colSpan={7} className="px-5 py-10 text-center text-ink-500">
                     No upcoming events. Create the first one!
                   </td>
                 </tr>
@@ -115,15 +115,15 @@ export function AdminPage() {
                 events.map((event) => {
                   const style = CATEGORY_STYLES[event.category];
                   return (
-                    <tr key={event.id} className="hover:bg-cream-100/60">
-                      <td className="px-5 py-3 font-semibold text-navy-900">{event.name}</td>
-                      <td className="px-5 py-3 font-mono text-xs text-navy-500">{event.code}</td>
+                    <tr key={event.id} className="hover:bg-paper-100/60">
+                      <td className="px-5 py-3 font-semibold text-ink-900">{event.name}</td>
+                      <td className="px-5 py-3 font-mono text-xs text-ink-500">{event.code}</td>
                       <td className="px-5 py-3">
                         <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${style.badge}`}>
                           {style.label}
                         </span>
                       </td>
-                      <td className="px-5 py-3 whitespace-nowrap text-navy-600">{formatDateTime(event.startsAt)}</td>
+                      <td className="px-5 py-3 whitespace-nowrap text-ink-600">{formatDateTime(event.startsAt)}</td>
                       <td className="px-5 py-3 text-right font-semibold">{formatPrice(event.price)}</td>
                       <td className={`px-5 py-3 text-right font-semibold ${event.seatsAvailable === 0 ? 'text-red-700' : ''}`}>
                         {event.seatsAvailable}
@@ -188,7 +188,7 @@ export function AdminPage() {
           onClose={() => setDialog(null)}
         >
           <p>
-            <strong className="text-navy-900">{dialog.event.name}</strong> and all of its bookings will be permanently
+            <strong className="text-ink-900">{dialog.event.name}</strong> and all of its bookings will be permanently
             removed, and customers with confirmed bookings get their money back in their wallets. This can't be
             undone.
           </p>
@@ -216,7 +216,7 @@ function IconButton({
       aria-label={label}
       title={label}
       className={`rounded-lg p-2 text-base transition ${
-        danger ? 'text-red-600 hover:bg-red-50' : 'text-navy-500 hover:bg-cream-200 hover:text-navy-900'
+        danger ? 'text-red-600 hover:bg-red-50' : 'text-ink-500 hover:bg-paper-200 hover:text-ink-900'
       }`}
     >
       {children}

@@ -23,9 +23,9 @@ function amountProblem(text: string): string | null {
 }
 
 const TRANSACTION_STYLES: Record<WalletTransaction['type'], { icon: typeof WalletIcon; tone: string; label: string }> = {
-  top_up: { icon: ArrowDownIcon, tone: 'bg-coral-100 text-coral-700', label: 'Added' },
-  payment: { icon: TicketIcon, tone: 'bg-navy-100 text-navy-700', label: 'Paid' },
-  refund: { icon: ArrowUpIcon, tone: 'bg-cream-200 text-navy-700', label: 'Refund' },
+  top_up: { icon: ArrowDownIcon, tone: 'bg-lime-400 text-ink-950', label: 'Added' },
+  payment: { icon: TicketIcon, tone: 'bg-ink-950 text-paper-50', label: 'Paid' },
+  refund: { icon: ArrowUpIcon, tone: 'bg-paper-200 text-ink-700', label: 'Refund' },
 };
 
 export function WalletPage() {
@@ -63,32 +63,32 @@ export function WalletPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-extrabold tracking-tight text-navy-900">My wallet</h1>
-        <p className="mt-1 text-navy-500">Add money once, then pay for tickets in a single click.</p>
+        <h1 className="font-display text-3xl font-bold tracking-tight text-ink-900">My wallet</h1>
+        <p className="mt-1 text-ink-500">Add money once, then pay for tickets in a single click.</p>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-5">
-        <section className="relative overflow-hidden rounded-3xl bg-linear-to-br from-navy-950 via-navy-900 to-navy-700 p-6 text-cream-50 shadow-xl lg:col-span-2">
+        <section className="relative overflow-hidden rounded-3xl dot-grid bg-ink-950 p-6 text-paper-50 shadow-xl lg:col-span-2">
           <div className="relative z-10">
-            <p className="flex items-center gap-2 text-sm font-semibold text-cream-200">
-              <WalletIcon className="size-5" /> Available balance
+            <p className="flex items-center gap-2 text-sm font-semibold text-paper-200">
+              <WalletIcon className="size-5 text-lime-400" /> Available balance
             </p>
-            <p data-testid="wallet-balance" className="mt-2 text-4xl font-extrabold tracking-tight">
+            <p data-testid="wallet-balance" className="mt-2 font-display text-4xl font-bold tracking-tight">
               {wallet ? formatMoney(wallet.balance) : '…'}
             </p>
-            <p className="mt-6 rounded-xl bg-cream-50/10 px-3 py-2 text-xs leading-relaxed text-cream-200">
+            <p className="mt-6 rounded-xl bg-paper-50/10 px-3 py-2 text-xs leading-relaxed text-paper-200">
               This is <strong>demo money</strong> for trying out TicketNest. No real payment is taken and it
               can't be withdrawn.
             </p>
           </div>
-          <div className="pointer-events-none absolute -right-12 -bottom-16 size-56 rounded-full bg-white/10 blur-2xl" />
+          <div className="pointer-events-none absolute -right-12 -bottom-16 size-56 rounded-full bg-lime-400/20 blur-3xl" />
         </section>
 
         <section aria-labelledby="add-money-heading" className="card p-6 lg:col-span-3">
-          <h2 id="add-money-heading" className="text-lg font-bold text-navy-900">
+          <h2 id="add-money-heading" className="text-lg font-bold text-ink-900">
             Add money
           </h2>
-          <p className="mt-1 text-sm text-navy-500">
+          <p className="mt-1 text-sm text-ink-500">
             Pick an amount, or enter your own (up to {formatMoney(MAX_TOP_UP)} at a time).
           </p>
 
@@ -136,22 +136,22 @@ export function WalletPage() {
       </div>
 
       <section aria-labelledby="history-heading" className="card p-6">
-        <h2 id="history-heading" className="text-lg font-bold text-navy-900">
+        <h2 id="history-heading" className="text-lg font-bold text-ink-900">
           Transaction history
         </h2>
         <FormError message={loadError} />
         {!wallet ? (
           <div className="mt-4 space-y-3" aria-label="Loading transactions">
             {Array.from({ length: 3 }, (_, index) => (
-              <div key={index} className="h-14 animate-pulse rounded-xl bg-cream-200" />
+              <div key={index} className="h-14 animate-pulse rounded-xl bg-paper-200" />
             ))}
           </div>
         ) : wallet.transactions.length === 0 ? (
-          <p className="mt-4 rounded-xl bg-cream-100 px-4 py-8 text-center text-sm text-navy-500">
+          <p className="mt-4 rounded-xl bg-paper-100 px-4 py-8 text-center text-sm text-ink-500">
             No transactions yet. Add money above to get started.
           </p>
         ) : (
-          <ul aria-label="Transactions" className="mt-4 divide-y divide-cream-200">
+          <ul aria-label="Transactions" className="mt-4 divide-y divide-paper-200">
             {wallet.transactions.map((transaction) => {
               const style = TRANSACTION_STYLES[transaction.type];
               const Icon = style.icon;
@@ -162,16 +162,16 @@ export function WalletPage() {
                     <span className="sr-only">{style.label}</span>
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-navy-800">{transaction.description}</p>
-                    <p className="text-xs text-navy-500">{formatDateTime(transaction.createdAt)}</p>
+                    <p className="truncate text-sm font-semibold text-ink-800">{transaction.description}</p>
+                    <p className="text-xs text-ink-500">{formatDateTime(transaction.createdAt)}</p>
                   </div>
                   <div className="text-right">
                     <p
-                      className={`text-sm font-bold ${transaction.amount < 0 ? 'text-navy-900' : 'text-coral-700'}`}
+                      className={`text-sm font-bold ${transaction.amount < 0 ? 'text-ink-500' : 'text-ink-950'}`}
                     >
                       {formatMoney(transaction.amount, { signed: true })}
                     </p>
-                    <p className="text-xs text-navy-500">Balance {formatMoney(transaction.balanceAfter)}</p>
+                    <p className="text-xs text-ink-500">Balance {formatMoney(transaction.balanceAfter)}</p>
                   </div>
                 </li>
               );
