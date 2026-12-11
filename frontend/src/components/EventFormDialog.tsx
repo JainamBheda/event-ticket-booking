@@ -204,7 +204,7 @@ export function EventFormDialog({ event, onCreate, onUpdate, onClose }: EventFor
         </div>
 
         {!isCreate && (
-          <p className="rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs text-slate-500">
+          <p className="rounded-xl bg-cream-100 px-3.5 py-2.5 text-xs text-navy-500">
             Seat counts change through bookings and the <strong>Add seats</strong> action, so they are not edited here.
           </p>
         )}

@@ -70,16 +70,16 @@ export function EventsPage() {
 
   return (
     <div className="space-y-8">
-      <section className="relative overflow-hidden rounded-3xl bg-linear-to-br from-indigo-700 via-violet-700 to-fuchsia-600 px-6 py-10 text-white shadow-xl sm:px-10">
+      <section className="relative overflow-hidden rounded-3xl bg-linear-to-br from-navy-950 via-navy-900 to-navy-700 px-6 py-10 text-cream-50 shadow-xl sm:px-10">
         <div className="relative z-10 max-w-2xl">
-          <p className="text-sm font-semibold text-indigo-100">Hi {firstName} 👋</p>
+          <p className="text-sm font-semibold text-cream-200">Hi {firstName} 👋</p>
           <h1 className="mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">Find your next experience</h1>
-          <p className="mt-2 text-indigo-100">
+          <p className="mt-2 text-cream-200">
             Concerts, conferences, matches and more - pick your seats before they are gone.
           </p>
         </div>
         <div className="pointer-events-none absolute -top-16 -right-16 size-64 rounded-full bg-white/10 blur-2xl" />
-        <div className="pointer-events-none absolute right-24 -bottom-20 size-48 rounded-full bg-fuchsia-300/20 blur-2xl" />
+        <div className="pointer-events-none absolute right-24 -bottom-20 size-48 rounded-full bg-coral-500/25 blur-2xl" />
       </section>
 
       <EventFilters
@@ -97,7 +97,7 @@ export function EventsPage() {
       {loading ? (
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3" aria-label="Loading events">
           {Array.from({ length: 6 }, (_, index) => (
-            <div key={index} className="card h-96 animate-pulse bg-slate-100" />
+            <div key={index} className="card h-96 animate-pulse bg-cream-200" />
           ))}
         </div>
       ) : events.length === 0 ? (
@@ -105,8 +105,8 @@ export function EventsPage() {
           <p className="text-4xl" aria-hidden="true">
             🔍
           </p>
-          <h2 className="mt-3 text-lg font-bold text-slate-900">No events found</h2>
-          <p className="mt-1 text-sm text-slate-500">
+          <h2 className="mt-3 text-lg font-bold text-navy-900">No events found</h2>
+          <p className="mt-1 text-sm text-navy-500">
             {hasActiveFilters(applied)
               ? 'Try a different search or clear the filters.'
               : 'New events are added regularly - check back soon.'}
@@ -114,7 +114,7 @@ export function EventsPage() {
         </div>
       ) : (
         <>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-navy-500">
             {events.length} event{events.length === 1 ? '' : 's'}
             {hasActiveFilters(applied) ? ' match your search' : ' coming up'}
           </p>

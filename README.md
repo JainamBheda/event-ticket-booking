@@ -237,6 +237,7 @@ Request flow: **route** (parses and validates with zod) → **service** (busines
 - **Platform revenue** is derived from the ledger (payments minus refunds); top-ups are demo money entering the system, not revenue.
 - **Same message for unknown email and wrong password**, so login can't be used to find out which emails are registered; JWTs are verified with the algorithm pinned to HS256.
 - **Real database:** the app always runs on an SQLite file (WAL mode). Only the tests use `:memory:` for speed, and one test proves data survives reopening the file.
+- **Colour system (90 / 10 rule):** navy and cream do 90% of the work (text, surfaces, cards, borders); coral is the 10% accent, reserved for what people should click (primary buttons, links, the logo, "few seats left", "add money"). Red appears only for errors and destructive actions. The palette lives in one place as Tailwind theme tokens in `frontend/src/index.css`.
 - **Frontend mirrors server rules for UX only** (`getAvailability`, ticket limits, form checks); the API remains the authority, and its error messages are shown to the user.
 
 ## Development process (TDD)

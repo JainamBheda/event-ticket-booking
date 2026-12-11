@@ -14,8 +14,8 @@ export function PlatformWalletPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">Platform wallet</h1>
-        <p className="mt-1 text-slate-500">
+        <h1 className="text-3xl font-extrabold tracking-tight text-navy-900">Platform wallet</h1>
+        <p className="mt-1 text-navy-500">
           Customers' ticket payments are credited here. Refunds for cancelled bookings and deleted events go back to
           the customers' wallets.
         </p>

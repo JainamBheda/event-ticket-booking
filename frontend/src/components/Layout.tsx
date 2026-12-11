@@ -6,7 +6,7 @@ import { LogOutIcon, TicketIcon, WalletIcon } from './icons';
 
 function navClass({ isActive }: { isActive: boolean }) {
   return `rounded-lg px-3 py-2 text-sm font-semibold transition ${
-    isActive ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+    isActive ? 'bg-navy-900 text-cream-50' : 'text-navy-600 hover:bg-cream-200 hover:text-navy-900'
   }`;
 }
 
@@ -32,9 +32,9 @@ function WalletChip({ isAdmin }: { isAdmin: boolean }) {
     <Link
       to="/wallet"
       aria-label={balance === null ? `${name} loading` : `${name} ${formatMoney(balance)}`}
-      className="flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-sm font-bold text-emerald-700 transition hover:bg-emerald-100"
+      className="flex items-center gap-1.5 rounded-full border border-navy-900 bg-navy-900 px-3 py-1.5 text-sm font-bold text-cream-50 transition hover:bg-navy-700"
     >
-      <WalletIcon className="size-4" />
+      <WalletIcon className="size-4 text-coral-400" />
       <span>{balance === null ? '…' : formatMoney(balance)}</span>
     </Link>
   );
@@ -52,13 +52,13 @@ export function Layout() {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-white/80 backdrop-blur">
+      <header className="sticky top-0 z-30 border-b border-cream-300/70 bg-cream-50/85 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:px-6">
           <Link
             to={isAdmin ? '/admin' : '/'}
-            className="flex items-center gap-2 text-lg font-extrabold tracking-tight text-slate-900"
+            className="flex items-center gap-2 text-lg font-extrabold tracking-tight text-navy-900"
           >
-            <span className="grid size-9 place-items-center rounded-xl bg-linear-to-br from-indigo-600 to-fuchsia-500 text-white shadow-md">
+            <span className="grid size-9 place-items-center rounded-xl bg-coral-500 text-navy-950 shadow-md">
               <TicketIcon className="size-5" />
             </span>
             <span className="hidden sm:inline">TicketNest</span>
@@ -75,12 +75,12 @@ export function Layout() {
           <div className="ml-auto flex items-center gap-3">
             <WalletChip isAdmin={isAdmin} />
             <div className="hidden text-right leading-tight md:block">
-              <p className="text-sm font-semibold text-slate-800">{user?.name}</p>
-              <p className="text-xs text-slate-500">{isAdmin ? 'Administrator' : user?.email}</p>
+              <p className="text-sm font-semibold text-navy-800">{user?.name}</p>
+              <p className="text-xs text-navy-500">{isAdmin ? 'Administrator' : user?.email}</p>
             </div>
             <span
               aria-hidden="true"
-              className="grid size-9 place-items-center rounded-full bg-slate-900 text-xs font-bold text-white"
+              className="grid size-9 place-items-center rounded-full bg-cream-200 text-xs font-bold text-navy-800 ring-1 ring-cream-400"
             >
               {initials}
             </span>
@@ -96,7 +96,7 @@ export function Layout() {
         <Outlet />
       </main>
 
-      <footer className="border-t border-slate-200 py-6 text-center text-xs text-slate-500">
+      <footer className="border-t border-cream-300 py-6 text-center text-xs text-navy-500">
         TicketNest - book concerts, conferences, sports and more.
       </footer>
     </div>

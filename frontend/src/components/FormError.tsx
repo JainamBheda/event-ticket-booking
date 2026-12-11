@@ -4,7 +4,7 @@ import { AlertIcon } from './icons';
 export function FormError({ message }: { message: string | null }) {
   if (!message) return null;
   return (
-    <div role="alert" className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-800">
+    <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-sm text-red-800">
       <AlertIcon className="mt-0.5 shrink-0" />
       <span>{message}</span>
     </div>
@@ -15,7 +15,7 @@ export function FormError({ message }: { message: string | null }) {
 export function FieldMessage({ id, message }: { id: string; message?: string }) {
   if (!message) return null;
   return (
-    <p id={id} className="mt-1.5 text-xs font-medium text-rose-600">
+    <p id={id} className="mt-1.5 text-xs font-medium text-red-700">
       {message}
     </p>
   );

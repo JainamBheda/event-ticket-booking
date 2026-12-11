@@ -57,7 +57,7 @@ export function EventFilters({ values, onChange, onSearch, onClear }: EventFilte
       <form onSubmit={submit} className="card p-3 sm:p-4" role="search">
         <div className="flex flex-col gap-3 sm:flex-row">
           <div className="relative flex-1">
-            <SearchIcon className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-slate-400" />
+            <SearchIcon className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-navy-400" />
             <label htmlFor="filter-name" className="sr-only">
               Search events
             </label>
@@ -87,7 +87,7 @@ export function EventFilters({ values, onChange, onSearch, onClear }: EventFilte
 
         <div
           id="more-filters"
-          className={`grid-cols-2 gap-3 border-t border-slate-100 pt-4 md:grid-cols-5 ${showMore ? 'mt-4 grid' : 'hidden'}`}
+          className={`grid-cols-2 gap-3 border-t border-cream-200 pt-4 md:grid-cols-5 ${showMore ? 'mt-4 grid' : 'hidden'}`}
         >
           <div className="col-span-2 md:col-span-1">
             <label htmlFor="filter-venue" className="label">
@@ -152,7 +152,7 @@ export function EventFilters({ values, onChange, onSearch, onClear }: EventFilte
           </CategoryChip>
         ))}
         {hasActiveFilters(values) && (
-          <button type="button" onClick={onClear} className="ml-auto text-sm font-semibold text-indigo-600 hover:text-indigo-500">
+          <button type="button" onClick={onClear} className="ml-auto text-sm font-semibold text-coral-700 hover:text-coral-600">
             Clear filters
           </button>
         )}
@@ -177,8 +177,8 @@ function CategoryChip({
       aria-pressed={active}
       className={`rounded-full px-3.5 py-1.5 text-sm font-semibold transition ${
         active
-          ? 'bg-slate-900 text-white shadow'
-          : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50 hover:text-slate-900'
+          ? 'bg-navy-900 text-cream-50 shadow'
+          : 'bg-cream-50 text-navy-600 ring-1 ring-cream-300 hover:bg-cream-200 hover:text-navy-900'
       }`}
     >
       {children}

@@ -64,9 +64,9 @@ export function LoginPage() {
         <button type="submit" className="btn-primary w-full py-3" disabled={submitting}>
           {submitting ? 'Logging in...' : 'Log in'}
         </button>
-        <p className="text-center text-sm text-slate-500">
+        <p className="text-center text-sm text-navy-500">
           New here?{' '}
-          <Link to="/register" className="font-semibold text-indigo-600 hover:text-indigo-500">
+          <Link to="/register" className="font-semibold text-coral-700 hover:text-coral-600">
             Create an account
           </Link>
         </p>

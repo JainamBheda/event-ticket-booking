@@ -54,18 +54,18 @@ export function MyBookingsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">My bookings</h1>
-          <p className="mt-1 text-slate-500">Your tickets, past and upcoming.</p>
+          <h1 className="text-3xl font-extrabold tracking-tight text-navy-900">My bookings</h1>
+          <p className="mt-1 text-navy-500">Your tickets, past and upcoming.</p>
         </div>
         {!loading && bookings.length > 0 && (
           <dl className="flex gap-3">
             <div className="card px-4 py-2 text-center">
-              <dt className="text-xs text-slate-500">Upcoming</dt>
-              <dd className="text-lg font-extrabold text-slate-900">{active.length}</dd>
+              <dt className="text-xs text-navy-500">Upcoming</dt>
+              <dd className="text-lg font-extrabold text-navy-900">{active.length}</dd>
             </div>
             <div className="card px-4 py-2 text-center">
-              <dt className="text-xs text-slate-500">Tickets</dt>
-              <dd className="text-lg font-extrabold text-slate-900">{activeTickets}</dd>
+              <dt className="text-xs text-navy-500">Tickets</dt>
+              <dd className="text-lg font-extrabold text-navy-900">{activeTickets}</dd>
             </div>
           </dl>
         )}
@@ -76,7 +76,7 @@ export function MyBookingsPage() {
       {loading ? (
         <div className="space-y-4" aria-label="Loading bookings">
           {Array.from({ length: 3 }, (_, index) => (
-            <div key={index} className="card h-36 animate-pulse bg-slate-100" />
+            <div key={index} className="card h-36 animate-pulse bg-cream-200" />
           ))}
         </div>
       ) : bookings.length === 0 ? (
@@ -84,8 +84,8 @@ export function MyBookingsPage() {
           <p className="text-4xl" aria-hidden="true">
             🎟️
           </p>
-          <h2 className="mt-3 text-lg font-bold text-slate-900">No bookings yet</h2>
-          <p className="mt-1 text-sm text-slate-500">When you book tickets, they will show up here.</p>
+          <h2 className="mt-3 text-lg font-bold text-navy-900">No bookings yet</h2>
+          <p className="mt-1 text-sm text-navy-500">When you book tickets, they will show up here.</p>
           <Link to="/" className="btn-primary mt-6">
             Browse events
           </Link>
@@ -108,7 +108,7 @@ export function MyBookingsPage() {
         >
           <p>
             Your {toCancel.tickets} ticket{toCancel.tickets === 1 ? '' : 's'} for{' '}
-            <strong className="text-slate-900">{toCancel.event.name}</strong> on{' '}
+            <strong className="text-navy-900">{toCancel.event.name}</strong> on{' '}
             {formatDateTime(toCancel.event.startsAt)} ({formatPrice(toCancel.totalPrice)}) will be released.
             This can't be undone.
           </p>

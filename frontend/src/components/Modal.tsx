@@ -25,30 +25,30 @@ export function Modal({ title, eyebrow, onClose, children, size = 'md' }: ModalP
 
   return (
     <div className="fixed inset-0 z-40 flex items-end justify-center p-0 sm:items-center sm:p-4">
-      <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" onClick={onClose} aria-hidden="true" />
+      <div className="absolute inset-0 bg-navy-950/60 backdrop-blur-sm" onClick={onClose} aria-hidden="true" />
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`relative max-h-[92vh] w-full overflow-y-auto rounded-t-3xl bg-white p-6 shadow-2xl outline-none sm:rounded-3xl ${
+        className={`relative max-h-[92vh] w-full overflow-y-auto rounded-t-3xl bg-cream-50 p-6 shadow-2xl outline-none sm:rounded-3xl ${
           size === 'lg' ? 'sm:max-w-2xl' : 'sm:max-w-md'
         }`}
       >
         <div className="mb-5 flex items-start justify-between gap-4">
           <div>
             {eyebrow && (
-              <p className="text-xs font-semibold tracking-wide text-indigo-600 uppercase">{eyebrow}</p>
+              <p className="text-xs font-semibold tracking-wide text-navy-500 uppercase">{eyebrow}</p>
             )}
-            <h2 id={titleId} className="mt-0.5 text-xl font-bold text-slate-900">
+            <h2 id={titleId} className="mt-0.5 text-xl font-bold text-navy-900">
               {title}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+            className="rounded-lg p-1.5 text-navy-400 hover:bg-cream-200 hover:text-navy-600"
             aria-label="Close"
           >
             <XIcon className="size-5" />

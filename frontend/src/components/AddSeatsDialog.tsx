@@ -37,8 +37,8 @@ export function AddSeatsDialog({ event, onSubmit, onClose }: AddSeatsDialogProps
   return (
     <Modal title="Add seats" eyebrow={event.name} onClose={onClose}>
       <form onSubmit={handleSubmit} className="space-y-5" noValidate>
-        <p className="text-sm text-slate-600">
-          <strong className="text-slate-900">{event.seatsAvailable}</strong> seat
+        <p className="text-sm text-navy-600">
+          <strong className="text-navy-900">{event.seatsAvailable}</strong> seat
           {event.seatsAvailable === 1 ? ' is' : 's are'} available right now.
         </p>
         <FormError message={error} />
