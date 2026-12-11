@@ -8,6 +8,7 @@ import { sqliteTransactionRunner } from './db/transaction';
 import { createAuthenticate } from './http/middleware/authenticate';
 import { errorHandler, notFoundHandler } from './http/middleware/errorHandler';
 import { createAuthRouter } from './http/routes/authRoutes';
+import { createBookingRouter } from './http/routes/bookingRoutes';
 import { createEventRouter } from './http/routes/eventRoutes';
 import { SqliteBookingRepository } from './repositories/bookingRepository';
 import { SqliteEventRepository } from './repositories/eventRepository';
@@ -68,6 +69,7 @@ export function createApp(deps: AppDependencies): Express {
   });
   app.use('/api/auth', createAuthRouter(authService, authenticate));
   app.use('/api/events', createEventRouter(eventService, bookingService, authenticate));
+  app.use('/api/bookings', createBookingRouter(bookingService, authenticate));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

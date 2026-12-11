@@ -8,6 +8,10 @@ export type NewBooking = Omit<Booking, 'id'>;
 export interface BookingRepository {
   create(booking: NewBooking): Booking;
   findById(id: number): BookingWithEvent | undefined;
+  /** A user's bookings, newest first. */
+  findByUser(userId: number): BookingWithEvent[];
+  /** Cancels a confirmed booking. Returns false if it was not confirmed (e.g. already cancelled). */
+  markCancelled(id: number, cancelledAt: string): boolean;
 }
 
 interface BookingRow {
@@ -88,5 +92,21 @@ export class SqliteBookingRepository implements BookingRepository {
       | BookingRow
       | undefined;
     return row ? toBookingWithEvent(row) : undefined;
+  }
+
+  findByUser(userId: number): BookingWithEvent[] {
+    const rows = this.db
+      .prepare(`${SELECT_WITH_EVENT} WHERE b.user_id = ? ORDER BY b.booked_at DESC, b.id DESC`)
+      .all(userId) as unknown as BookingRow[];
+    return rows.map(toBookingWithEvent);
+  }
+
+  markCancelled(id: number, cancelledAt: string): boolean {
+    const result = this.db
+      .prepare(
+        "UPDATE bookings SET status = 'cancelled', cancelled_at = ? WHERE id = ? AND status = 'confirmed'",
+      )
+      .run(cancelledAt, id);
+    return result.changes > 0;
   }
 }
