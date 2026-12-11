@@ -5,7 +5,7 @@ Generated on 2026-12-11 with Vitest (v8 coverage). Every test passes.
 | Suite | Tests | Statements | Branches | Functions | Lines |
 |---|---|---|---|---|---|
 | Backend (API) | 156 passed (156) | 97.2% | 88.69% | 98.86% | 99% |
-| Frontend (SPA) | 74 passed (74) | 90.66% | 84.29% | 89.54% | 93.41% |
+| Frontend (SPA) | 81 passed (81) | 91.02% | 85.48% | 89.73% | 93.7% |
 
 To reproduce:
 
@@ -289,26 +289,14 @@ Command: `cd frontend && npx vitest run --coverage --reporter=verbose`
 
 | Result | |
 |---|---|
-| Test files | 11 passed (11) |
-| Tests | 74 passed (74) |
-| Statements coverage | 90.66% ( 573/632 ) |
-| Branches coverage | 84.29% ( 306/363 ) |
-| Functions coverage | 89.54% ( 197/220 ) |
-| Lines coverage | 93.41% ( 525/562 ) |
+| Test files | 12 passed (12) |
+| Tests | 81 passed (81) |
+| Statements coverage | 91.02% ( 588/646 ) |
+| Branches coverage | 85.48% ( 324/379 ) |
+| Functions coverage | 89.73% ( 201/224 ) |
+| Lines coverage | 93.7% ( 536/572 ) |
 
 ### Test cases
-
-<details>
-<summary><code>src/api/client.test.ts</code> (6)</summary>
-
-- ✅ apiRequest › sends JSON and the stored bearer token, and returns the parsed body
-- ✅ apiRequest › adds non-empty query parameters to the URL
-- ✅ apiRequest › throws an ApiError carrying the server message and code
-- ✅ apiRequest › returns undefined for 204 No Content
-- ✅ apiRequest › reports a friendly error when the server cannot be reached
-- ✅ apiRequest › notifies the app when a logged-in request is rejected as unauthorised
-
-</details>
 
 <details>
 <summary><code>src/api/endpoints.test.ts</code> (5)</summary>
@@ -334,13 +322,14 @@ Command: `cd frontend && npx vitest run --coverage --reporter=verbose`
 </details>
 
 <details>
-<summary><code>src/lib/eventAvailability.test.ts</code> (5)</summary>
+<summary><code>src/api/client.test.ts</code> (6)</summary>
 
-- ✅ getAvailability › is bookable when the event is in the future and has plenty of seats
-- ✅ getAvailability › warns when only a few seats are left
-- ✅ getAvailability › is not bookable when sold out
-- ✅ getAvailability › is not bookable once the event has started, even with seats left
-- ✅ getAvailability › reports a started event as started rather than sold out
+- ✅ apiRequest › sends JSON and the stored bearer token, and returns the parsed body
+- ✅ apiRequest › adds non-empty query parameters to the URL
+- ✅ apiRequest › throws an ApiError carrying the server message and code
+- ✅ apiRequest › returns undefined for 204 No Content
+- ✅ apiRequest › reports a friendly error when the server cannot be reached
+- ✅ apiRequest › notifies the app when a logged-in request is rejected as unauthorised
 
 </details>
 
@@ -370,58 +359,6 @@ Command: `cd frontend && npx vitest run --coverage --reporter=verbose`
 </details>
 
 <details>
-<summary><code>src/pages/AuthPages.test.tsx</code> (6)</summary>
-
-- ✅ route protection › sends visitors who are not logged in to the login page
-- ✅ login page › logs the user in, stores the token and leaves the login page
-- ✅ login page › shows the error from the server when login fails
-- ✅ register page › checks the password length before calling the API
-- ✅ register page › creates the account and logs the user in
-- ✅ logging out › clears the session and returns to the login page
-
-</details>
-
-<details>
-<summary><code>src/pages/EventsPage.test.tsx</code> (7)</summary>
-
-- ✅ EventsPage › lists the upcoming events
-- ✅ EventsPage › searches with the filters the user filled in
-- ✅ EventsPage › filters by category straight from the category chips
-- ✅ EventsPage › says so when nothing matches
-- ✅ EventsPage › books tickets and refreshes the list
-- ✅ EventsPage › refreshes the wallet balance after paying for a booking
-- ✅ EventsPage › asks the user to add money when the wallet cannot cover the tickets
-
-</details>
-
-<details>
-<summary><code>src/pages/AdminPage.test.tsx</code> (9)</summary>
-
-- ✅ AdminPage access › keeps regular users out and hides the Admin link
-- ✅ AdminPage › lists events with their code, price and seats
-- ✅ AdminPage › shows the money collected from bookings, refunds paid out and the net balance
-- ✅ AdminPage › says when no payments have come in yet
-- ✅ AdminPage › creates an event from the form
-- ✅ AdminPage › shows the server error when the event code is already taken
-- ✅ AdminPage › edits an event without sending the seat count
-- ✅ AdminPage › adds seats to an event
-- ✅ AdminPage › deletes an event after confirmation
-
-</details>
-
-<details>
-<summary><code>src/pages/MyBookingsPage.test.tsx</code> (6)</summary>
-
-- ✅ MyBookingsPage › lists the user's bookings with tickets, total and status
-- ✅ MyBookingsPage › offers Cancel only on bookings that can still be cancelled
-- ✅ MyBookingsPage › cancels a booking after confirmation and refreshes the list
-- ✅ MyBookingsPage › does not promise a refund when nothing was paid
-- ✅ MyBookingsPage › keeps the booking when the user backs out of the confirmation
-- ✅ MyBookingsPage › invites the user to browse events when they have no bookings
-
-</details>
-
-<details>
 <summary><code>src/pages/WalletPage.test.tsx</code> (11)</summary>
 
 - ✅ WalletPage › shows the balance, says the money is for demo only, and lists the history
@@ -438,18 +375,94 @@ Command: `cd frontend && npx vitest run --coverage --reporter=verbose`
 
 </details>
 
+<details>
+<summary><code>src/pages/AuthPages.test.tsx</code> (6)</summary>
+
+- ✅ route protection › sends visitors who are not logged in to the login page
+- ✅ login page › logs the user in, stores the token and leaves the login page
+- ✅ login page › shows the error from the server when login fails
+- ✅ register page › checks the password length before calling the API
+- ✅ register page › creates the account and logs the user in
+- ✅ logging out › clears the session and returns to the login page
+
+</details>
+
+<details>
+<summary><code>src/pages/AdminPage.test.tsx</code> (10)</summary>
+
+- ✅ AdminPage access › keeps regular users out and hides the Admin link
+- ✅ AdminPage access › shows admins only the Admin and Wallet sections
+- ✅ AdminPage access › sends admins from the customer page / to the admin page
+- ✅ AdminPage access › sends admins from the customer page /bookings to the admin page
+- ✅ AdminPage › lists events with their code, price and seats
+- ✅ AdminPage › creates an event from the form
+- ✅ AdminPage › shows the server error when the event code is already taken
+- ✅ AdminPage › edits an event without sending the seat count
+- ✅ AdminPage › adds seats to an event
+- ✅ AdminPage › deletes an event after confirmation
+
+</details>
+
+<details>
+<summary><code>src/pages/EventsPage.test.tsx</code> (8)</summary>
+
+- ✅ EventsPage › lists the upcoming events
+- ✅ EventsPage › shows customers the Events, My bookings and Wallet sections
+- ✅ EventsPage › searches with the filters the user filled in
+- ✅ EventsPage › filters by category straight from the category chips
+- ✅ EventsPage › says so when nothing matches
+- ✅ EventsPage › books tickets and refreshes the list
+- ✅ EventsPage › refreshes the wallet balance after paying for a booking
+- ✅ EventsPage › asks the user to add money when the wallet cannot cover the tickets
+
+</details>
+
+<details>
+<summary><code>src/pages/MyBookingsPage.test.tsx</code> (6)</summary>
+
+- ✅ MyBookingsPage › lists the user's bookings with tickets, total and status
+- ✅ MyBookingsPage › offers Cancel only on bookings that can still be cancelled
+- ✅ MyBookingsPage › cancels a booking after confirmation and refreshes the list
+- ✅ MyBookingsPage › does not promise a refund when nothing was paid
+- ✅ MyBookingsPage › keeps the booking when the user backs out of the confirmation
+- ✅ MyBookingsPage › invites the user to browse events when they have no bookings
+
+</details>
+
+<details>
+<summary><code>src/pages/PlatformWalletPage.test.tsx</code> (5)</summary>
+
+- ✅ Wallet page for admins (platform wallet) › shows the money customers paid, the refunds and the net balance
+- ✅ Wallet page for admins (platform wallet) › says when no payments have come in yet
+- ✅ Wallet page for admins (platform wallet) › does not offer admins a personal wallet to top up
+- ✅ Wallet page for admins (platform wallet) › shows the platform balance in the header and opens it from the Wallet link
+- ✅ Wallet page for admins (platform wallet) › reloads the figures every time it is opened
+
+</details>
+
+<details>
+<summary><code>src/lib/eventAvailability.test.ts</code> (5)</summary>
+
+- ✅ getAvailability › is bookable when the event is in the future and has plenty of seats
+- ✅ getAvailability › warns when only a few seats are left
+- ✅ getAvailability › is not bookable when sold out
+- ✅ getAvailability › is not bookable once the event has started, even with seats left
+- ✅ getAvailability › reports a started event as started rather than sold out
+
+</details>
+
 ### Coverage by file
 
 ```text
 -------------------|---------|----------|---------|---------|-------------------
 File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s 
 -------------------|---------|----------|---------|---------|-------------------
-All files          |   90.66 |    84.29 |   89.54 |   93.41 |                   
+All files          |   91.02 |    85.48 |   89.73 |    93.7 |                   
  src/api           |   98.48 |    93.75 |   96.77 |     100 |                   
   client.ts        |   97.29 |    93.75 |    87.5 |     100 | 78-79             
  src/auth          |    92.1 |       70 |    92.3 |   96.96 |                   
   AuthContext.tsx  |    92.1 |       70 |    92.3 |   96.96 | 23                
- src/components    |   88.16 |    87.15 |   86.95 |   92.62 |                   
+ src/components    |   88.53 |    87.56 |   87.23 |   92.85 |                   
   ...atsDialog.tsx |   77.77 |    77.77 |     100 |   77.77 | 24-25,32-33       
   BookingCard.tsx  |     100 |    91.66 |     100 |     100 | 61                
   ...ingDialog.tsx |      96 |    93.02 |   85.71 |      96 | 81                
@@ -457,21 +470,21 @@ All files          |   90.66 |    84.29 |   89.54 |   93.41 |
   EventFilters.tsx |   85.71 |    83.33 |   76.92 |   88.88 | 76-142            
   ...ormDialog.tsx |   80.39 |    82.69 |    90.9 |      90 | 47,55,60,99       
   FormError.tsx    |     100 |    83.33 |     100 |     100 | 26                
-  Layout.tsx       |     100 |    91.66 |     100 |     100 | 31                
+  Layout.tsx       |     100 |    93.75 |     100 |     100 | 46                
   Modal.tsx        |    90.9 |    85.71 |     100 |     100 | 20                
   Toast.tsx        |   73.07 |       50 |   53.84 |   89.47 | 27,70             
   icons.tsx        |   97.29 |      100 |   94.73 |   97.29 | 125               
  src/lib           |    93.1 |       88 |      90 |    92.3 |                   
   format.ts        |      90 |    83.33 |   88.88 |   88.23 | 68-69             
- src/pages         |   90.04 |    80.19 |   87.87 |   91.14 |                   
-  AdminPage.tsx    |   88.23 |    88.23 |   84.61 |   86.66 | ...76,183,192,201 
+ src/pages         |   90.38 |    81.18 |   88.05 |   91.53 |                   
+  AdminPage.tsx    |   88.63 |    94.11 |      84 |   86.84 | ...63,170,179,188 
   EventsPage.tsx   |   85.71 |       75 |      80 |   88.23 | 45,90-91,134      
   LoginPage.tsx    |     100 |    66.66 |     100 |     100 | 23                
   ...kingsPage.tsx |   93.54 |    82.35 |     100 |   96.42 | 26                
   NotFoundPage.tsx |       0 |      100 |       0 |       0 | 4                 
   RegisterPage.tsx |   79.41 |    57.14 |   85.71 |   82.14 | 48-54             
   WalletPage.tsx   |     100 |    95.65 |     100 |     100 | 60                
- src/wallet        |   92.85 |     62.5 |     100 |   97.36 |                   
-  ...etContext.tsx |   92.85 |     62.5 |     100 |   97.36 | 46                
+ src/wallet        |   93.87 |    79.16 |     100 |   97.61 |                   
+  ...etContext.tsx |   93.87 |    79.16 |     100 |   97.61 | 53                
 -------------------|---------|----------|---------|---------|-------------------
 ```

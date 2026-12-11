@@ -8,7 +8,7 @@ admins create, update and delete events, add seats, and see the money coming in.
 |---|---|
 | **Backend** | Node.js, TypeScript, Express 5, SQLite (Node's built-in `node:sqlite`), JWT, zod |
 | **Frontend** | React 19, TypeScript, Tailwind CSS v4, React Router, Vite |
-| **Tests** | Vitest, Supertest, React Testing Library - **230 tests**, see the [test report](docs/TEST_REPORT.md) |
+| **Tests** | Vitest, Supertest, React Testing Library - **237 tests**, see the [test report](docs/TEST_REPORT.md) |
 
 ## Contents
 
@@ -34,10 +34,10 @@ admins create, update and delete events, add seats, and see the money coming in.
 - **Book** tickets from any event card: choose 1 to *seats available* tickets with a live total, then **pay from the wallet**. The dialog shows the balance before and after paying and blocks bookings the wallet can't cover, with a link to add money. The Book button is **disabled when the event is sold out or has already started**.
 - **My bookings**: every booking with tickets, unit price, total paid and status. A **Cancel** button appears only on bookings that can still be cancelled, with a confirmation step; cancelling **refunds the amount paid to the wallet**.
 
-**For admins**
+**For admins** (the navigation shows only **Admin** and **Wallet**; admins land on the admin page and the customer pages redirect there)
 - Admin panel with stats and an events table.
 - **Create**, **edit** and **delete** events; **add seats** to an event. Deleting an upcoming event refunds its confirmed bookings.
-- **Platform wallet**: money collected from bookings, refunds paid back to customers, the net balance, and the most recent payments and refunds with the customer's name.
+- **Wallet = platform wallet**: where customers' ticket payments are credited. Shows money collected from bookings, refunds paid back to customers, the net balance (also shown in the header), and the most recent payments and refunds with the customer's name.
 
 ## Screenshots
 
@@ -118,7 +118,7 @@ cd frontend && VITE_API_URL=https://your-api.example.com npm run build   # stati
 
 ```bash
 cd backend  && npm test               # 156 tests (API, business rules, payments, database, config)
-cd frontend && npm test               # 74 tests (components, pages, API client)
+cd frontend && npm test               # 81 tests (components, pages, API client)
 
 npm run test:coverage                 # in either folder: adds a coverage table + HTML report in coverage/
 npm run typecheck                     # strict TypeScript check
@@ -127,7 +127,7 @@ npm run typecheck                     # strict TypeScript check
 | Suite | Tests | Statements | Branches | Lines |
 |---|---|---|---|---|
 | Backend | 156 passing | 97.2% | 88.7% | 99.0% |
-| Frontend | 74 passing | 90.7% | 84.3% | 93.4% |
+| Frontend | 81 passing | 91.0% | 85.5% | 93.7% |
 
 The full list of test cases and coverage per file is in **[docs/TEST_REPORT.md](docs/TEST_REPORT.md)**.
 
@@ -218,7 +218,7 @@ frontend/src
 ├── auth/                   AuthContext (session in localStorage, auto-logout on 401)
 ├── wallet/                 WalletContext (one shared balance for the header, wallet page and booking dialog)
 ├── components/             EventCard, BookingDialog, EventFilters, BookingCard, PlatformWalletPanel, Modal, Toast, ...
-├── pages/                  Events, My bookings, Wallet, Admin, Login, Register
+├── pages/                  Events, My bookings, Wallet (customer), Platform wallet (admin), Admin, Login, Register
 └── lib/                    formatting, availability rules, category styles
 ```
 
@@ -247,7 +247,7 @@ The backend and most of the frontend were built in small **Red → Green → Ref
 2. `feat(...)`: implement just enough to pass (**GREEN**).
 3. `refactor(...)`: tidy up with the tests still green, e.g. `refactor(events): list upcoming events through the search query`.
 
-Slices, in order: health and error format → database → registration → login and token authentication → create/list events → update/delete → search → booking and add-seats → my bookings and cancellation → config and seed → frontend helpers and API client → auth pages → events dashboard → my bookings → admin panel → *(extra feature)* demo wallet and schema migrations → paying for bookings, refunds and admin revenue → wallet UI and platform wallet panel.
+Slices, in order: health and error format → database → registration → login and token authentication → create/list events → update/delete → search → booking and add-seats → my bookings and cancellation → config and seed → frontend helpers and API client → auth pages → events dashboard → my bookings → admin panel → *(extra feature)* demo wallet and schema migrations → paying for bookings, refunds and admin revenue → wallet UI and platform wallet panel → role-based navigation (admins: Admin + platform Wallet).
 
 ```bash
 git log --oneline --reverse   # read the story commit by commit
