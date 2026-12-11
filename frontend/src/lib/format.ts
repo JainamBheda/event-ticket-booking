@@ -17,6 +17,17 @@ export function formatPrice(amount: number): string {
   return Number.isInteger(amount) ? wholeRupees.format(amount) : rupeesAndPaise.format(amount);
 }
 
+/**
+ * ₹0 / ₹2,000 / ₹1,500.50 - for wallet amounts, where zero is a balance, not "Free".
+ * With `signed`, ledger entries read +₹2,000 / −₹1,499.
+ */
+export function formatMoney(amount: number, { signed = false }: { signed?: boolean } = {}): string {
+  const magnitude = Math.abs(amount);
+  const formatted = Number.isInteger(magnitude) ? wholeRupees.format(magnitude) : rupeesAndPaise.format(magnitude);
+  if (amount < 0) return `${signed ? '−' : '-'}${formatted}`;
+  return signed && amount > 0 ? `+${formatted}` : formatted;
+}
+
 /** "Sat, 1 Feb 2030" in the viewer's timezone. */
 export function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString('en-IN', {

@@ -7,7 +7,8 @@ import { EventCard } from '../components/EventCard';
 import { EMPTY_FILTERS, EventFilters, hasActiveFilters, type FilterValues } from '../components/EventFilters';
 import { errorMessage, FormError } from '../components/FormError';
 import { useToast } from '../components/Toast';
-import { localDayBoundary } from '../lib/format';
+import { formatPrice, localDayBoundary } from '../lib/format';
+import { useWallet } from '../wallet/WalletContext';
 
 /** Form values -> API query: dates become local day boundaries, blanks are dropped by the client. */
 function toApiFilters(values: FilterValues): ApiFilters {
@@ -25,6 +26,7 @@ function toApiFilters(values: FilterValues): ApiFilters {
 export function EventsPage() {
   const { user } = useAuth();
   const toast = useToast();
+  const wallet = useWallet();
   const [form, setForm] = useState<FilterValues>(EMPTY_FILTERS);
   const [applied, setApplied] = useState<FilterValues>(EMPTY_FILTERS);
   const [events, setEvents] = useState<EventItem[]>([]);
@@ -52,9 +54,15 @@ export function EventsPage() {
 
   async function book(tickets: number) {
     if (!selected) return;
-    await eventsApi.book(selected.id, tickets);
-    toast.success(`Booked ${tickets} ticket${tickets === 1 ? '' : 's'} for ${selected.name}. Enjoy the show!`);
+    const booking = await eventsApi.book(selected.id, tickets);
+    const booked = `Booked ${tickets} ticket${tickets === 1 ? '' : 's'} for ${selected.name}.`;
+    toast.success(
+      booking.totalPrice > 0
+        ? `${booked} ${formatPrice(booking.totalPrice)} paid from your wallet.`
+        : `${booked} Enjoy the show!`,
+    );
     setSelected(null);
+    void wallet.refresh();
     void load(applied);
   }
 
@@ -118,7 +126,14 @@ export function EventsPage() {
         </>
       )}
 
-      {selected && <BookingDialog event={selected} onConfirm={book} onClose={() => setSelected(null)} />}
+      {selected && (
+        <BookingDialog
+          event={selected}
+          walletBalance={wallet.balance}
+          onConfirm={book}
+          onClose={() => setSelected(null)}
+        />
+      )}
     </div>
   );
 }

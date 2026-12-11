@@ -1,5 +1,16 @@
 import { apiRequest } from './client';
-import type { AuthResponse, Booking, EventFilters, EventInput, EventItem, User } from './types';
+import type {
+  AuthResponse,
+  Booking,
+  CancelBookingResponse,
+  EventFilters,
+  EventInput,
+  EventItem,
+  Revenue,
+  TopUpResponse,
+  User,
+  Wallet,
+} from './types';
 
 export const authApi = {
   register: (input: { name: string; email: string; password: string }) =>
@@ -30,6 +41,15 @@ export const eventsApi = {
 
 export const bookingsApi = {
   mine: () => apiRequest<{ bookings: Booking[] }>('/bookings/me').then((r) => r.bookings),
-  cancel: (id: number) =>
-    apiRequest<{ booking: Booking }>(`/bookings/${id}/cancel`, { method: 'POST' }).then((r) => r.booking),
+  cancel: (id: number) => apiRequest<CancelBookingResponse>(`/bookings/${id}/cancel`, { method: 'POST' }),
+};
+
+/** The logged-in user's demo wallet. Amounts are in rupees. */
+export const walletApi = {
+  get: () => apiRequest<Wallet>('/wallet'),
+  topUp: (amount: number) => apiRequest<TopUpResponse>('/wallet/top-up', { method: 'POST', body: { amount } }),
+};
+
+export const adminApi = {
+  revenue: () => apiRequest<Revenue>('/admin/revenue'),
 };

@@ -60,7 +60,7 @@ describe('EventsPage', () => {
   });
 
   it('books tickets and refreshes the list', async () => {
-    vi.mocked(eventsApi.book).mockResolvedValue(makeBooking({ tickets: 1 }));
+    vi.mocked(eventsApi.book).mockResolvedValue(makeBooking({ tickets: 1, unitPrice: 1499, totalPrice: 1499 }));
     renderApp('/', { user: regularUser });
     const card = (await screen.findByRole('heading', { name: 'Rock Night' })).closest('article')!;
 

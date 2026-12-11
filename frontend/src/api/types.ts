@@ -80,3 +80,50 @@ export interface FieldError {
   field: string;
   message: string;
 }
+
+export type WalletTransactionType = 'top_up' | 'payment' | 'refund';
+
+/** A wallet ledger entry. `amount` is signed from the user's side: + top-up/refund, - payment. */
+export interface WalletTransaction {
+  id: number;
+  type: WalletTransactionType;
+  amount: number;
+  balanceAfter: number;
+  description: string;
+  bookingId: number | null;
+  createdAt: string;
+}
+
+export interface Wallet {
+  balance: number;
+  transactions: WalletTransaction[];
+}
+
+export interface TopUpResponse {
+  balance: number;
+  transaction: WalletTransaction;
+}
+
+export interface CancelBookingResponse {
+  booking: Booking;
+  /** How much went back to the wallet (0 if the booking was never paid for). */
+  refund: number;
+}
+
+/** A payment or refund as the platform sees it: + money in (payment), - money out (refund). */
+export interface PlatformTransaction {
+  id: number;
+  type: Exclude<WalletTransactionType, 'top_up'>;
+  amount: number;
+  description: string;
+  bookingId: number | null;
+  createdAt: string;
+  user: Pick<User, 'id' | 'name' | 'email'>;
+}
+
+export interface Revenue {
+  collected: number;
+  refunded: number;
+  balance: number;
+  transactions: PlatformTransaction[];
+}

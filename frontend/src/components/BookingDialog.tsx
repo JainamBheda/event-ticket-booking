@@ -1,12 +1,15 @@
 import { useState } from 'react';
+import { Link } from 'react-router';
 import type { EventItem } from '../api/types';
-import { formatDateTime, formatPrice } from '../lib/format';
+import { formatDateTime, formatMoney, formatPrice } from '../lib/format';
 import { errorMessage, FormError } from './FormError';
-import { CalendarIcon, MapPinIcon, MinusIcon, PlusIcon } from './icons';
+import { CalendarIcon, MapPinIcon, MinusIcon, PlusIcon, WalletIcon } from './icons';
 import { Modal } from './Modal';
 
 interface BookingDialogProps {
   event: EventItem;
+  /** The user's wallet balance, or null while it is unknown (the server then decides). */
+  walletBalance?: number | null;
   /** Books the tickets; rejecting keeps the dialog open and shows the error. */
   onConfirm: (tickets: number) => Promise<void>;
   onClose: () => void;
@@ -16,8 +19,11 @@ function seatsMessage(seats: number): string {
   return seats === 1 ? 'Only 1 seat is available' : `Only ${seats} seats are available`;
 }
 
-/** Lets the user choose how many tickets to book, within 1..seats available, with a live total. */
-export function BookingDialog({ event, onConfirm, onClose }: BookingDialogProps) {
+/**
+ * Lets the user choose how many tickets to book, within 1..seats available, with a live total,
+ * and pay for them from the wallet. Paying more than the wallet holds is blocked up front.
+ */
+export function BookingDialog({ event, walletBalance = null, onConfirm, onClose }: BookingDialogProps) {
   const maxTickets = event.seatsAvailable;
   const [ticketsText, setTicketsText] = useState('1');
   const [error, setError] = useState<string | null>(null);
@@ -29,8 +35,12 @@ export function BookingDialog({ event, onConfirm, onClose }: BookingDialogProps)
     : tickets > maxTickets
       ? seatsMessage(maxTickets)
       : null;
-  // Multiply in paise so e.g. 3 x 19.99 shows exactly 59.97.
-  const total = validationMessage ? 0 : (Math.round(event.price * 100) * tickets) / 100;
+  // Work in paise so e.g. 3 x 19.99 shows exactly 59.97.
+  const totalPaise = validationMessage ? 0 : Math.round(event.price * 100) * tickets;
+  const total = totalPaise / 100;
+  const balancePaise = walletBalance === null ? null : Math.round(walletBalance * 100);
+  const shortfall = balancePaise === null ? 0 : Math.max(0, totalPaise - balancePaise) / 100;
+  const balanceAfter = balancePaise === null ? null : (balancePaise - totalPaise) / 100;
 
   const step = (delta: number) => {
     const current = Number.isInteger(tickets) ? tickets : 1;
@@ -111,6 +121,37 @@ export function BookingDialog({ event, onConfirm, onClose }: BookingDialogProps)
           </span>
         </div>
 
+        {walletBalance !== null && (
+          <div className="rounded-2xl border border-slate-200 px-4 py-3 text-sm">
+            <dl className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <dt className="flex items-center gap-2 text-slate-600">
+                  <WalletIcon className="text-emerald-600" /> Wallet balance
+                </dt>
+                <dd data-testid="wallet-balance-before" className="font-semibold text-slate-900">
+                  {formatMoney(walletBalance)}
+                </dd>
+              </div>
+              {shortfall === 0 && balanceAfter !== null && (
+                <div className="flex items-center justify-between">
+                  <dt className="text-slate-600">After this booking</dt>
+                  <dd data-testid="wallet-balance-after" className="font-semibold text-slate-900">
+                    {formatMoney(balanceAfter)}
+                  </dd>
+                </div>
+              )}
+            </dl>
+            {shortfall > 0 && (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-50 px-3 py-2 text-amber-800">
+                <p>Not enough money: add {formatMoney(shortfall)} more to your wallet to book.</p>
+                <Link to="/wallet" className="font-bold text-amber-900 underline underline-offset-2">
+                  Add money
+                </Link>
+              </div>
+            )}
+          </div>
+        )}
+
         <FormError message={error} />
 
         <div className="flex gap-3">
@@ -121,9 +162,9 @@ export function BookingDialog({ event, onConfirm, onClose }: BookingDialogProps)
             type="button"
             className="btn-primary flex-1"
             onClick={confirm}
-            disabled={Boolean(validationMessage) || submitting}
+            disabled={Boolean(validationMessage) || submitting || shortfall > 0}
           >
-            {submitting ? 'Booking...' : 'Confirm booking'}
+            {submitting ? 'Paying...' : total > 0 ? `Pay ${formatPrice(total)} & confirm booking` : 'Confirm booking'}
           </button>
         </div>
       </div>

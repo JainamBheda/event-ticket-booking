@@ -1,6 +1,8 @@
 import { Link, NavLink, Outlet } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
-import { LogOutIcon, TicketIcon } from './icons';
+import { formatMoney } from '../lib/format';
+import { useWallet } from '../wallet/WalletContext';
+import { LogOutIcon, TicketIcon, WalletIcon } from './icons';
 
 function navClass({ isActive }: { isActive: boolean }) {
   return `rounded-lg px-3 py-2 text-sm font-semibold transition ${
@@ -8,7 +10,22 @@ function navClass({ isActive }: { isActive: boolean }) {
   }`;
 }
 
-/** App shell for logged-in pages: sticky header with navigation and the current user. */
+/** The demo-wallet balance, always visible in the header; opens the wallet page. */
+function WalletChip() {
+  const { balance } = useWallet();
+  return (
+    <Link
+      to="/wallet"
+      aria-label={balance === null ? 'Wallet balance loading' : `Wallet balance ${formatMoney(balance)}`}
+      className="flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-sm font-bold text-emerald-700 transition hover:bg-emerald-100"
+    >
+      <WalletIcon className="size-4" />
+      <span>{balance === null ? '…' : formatMoney(balance)}</span>
+    </Link>
+  );
+}
+
+/** App shell for logged-in pages: sticky header with navigation, wallet balance and the current user. */
 export function Layout() {
   const { user, isAdmin, logout } = useAuth();
   const initials = (user?.name ?? '?')
@@ -36,6 +53,9 @@ export function Layout() {
             <NavLink to="/bookings" className={navClass}>
               My bookings
             </NavLink>
+            <NavLink to="/wallet" className={navClass}>
+              Wallet
+            </NavLink>
             {isAdmin && (
               <NavLink to="/admin" className={navClass}>
                 Admin
@@ -44,6 +64,7 @@ export function Layout() {
           </nav>
 
           <div className="ml-auto flex items-center gap-3">
+            <WalletChip />
             <div className="hidden text-right leading-tight md:block">
               <p className="text-sm font-semibold text-slate-800">{user?.name}</p>
               <p className="text-xs text-slate-500">{isAdmin ? 'Administrator' : user?.email}</p>

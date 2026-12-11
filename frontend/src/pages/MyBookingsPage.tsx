@@ -6,10 +6,12 @@ import { BookingCard } from '../components/BookingCard';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { errorMessage, FormError } from '../components/FormError';
 import { useToast } from '../components/Toast';
-import { formatDateTime, formatPrice } from '../lib/format';
+import { formatDateTime, formatMoney, formatPrice } from '../lib/format';
+import { useWallet } from '../wallet/WalletContext';
 
 export function MyBookingsPage() {
   const toast = useToast();
+  const { refresh: refreshWallet } = useWallet();
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -33,11 +35,15 @@ export function MyBookingsPage() {
 
   async function cancelBooking() {
     if (!toCancel) return;
-    await bookingsApi.cancel(toCancel.id);
+    const { refund } = await bookingsApi.cancel(toCancel.id);
+    const released = `${toCancel.tickets} ticket${toCancel.tickets === 1 ? ' has' : 's have'} been released`;
     toast.success(
-      `Booking cancelled. ${toCancel.tickets} ticket${toCancel.tickets === 1 ? ' has' : 's have'} been released.`,
+      refund > 0
+        ? `Booking cancelled. ${released} and ${formatMoney(refund)} refunded to your wallet.`
+        : `Booking cancelled. ${released}.`,
     );
     setToCancel(null);
+    void refreshWallet();
     void load();
   }
 
