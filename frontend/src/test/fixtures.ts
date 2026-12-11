@@ -1,4 +1,4 @@
-import type { Booking, EventItem } from '../api/types';
+import type { Booking, EventItem, WalletTransaction } from '../api/types';
 
 let sequence = 0;
 
@@ -43,6 +43,21 @@ export function makeBooking(overrides: Partial<Booking> = {}): Booking {
       category: event.category,
       startsAt: event.startsAt,
     },
+    ...overrides,
+  };
+}
+
+/** A wallet ledger entry (top-up by default); override any field. */
+export function makeWalletTransaction(overrides: Partial<WalletTransaction> = {}): WalletTransaction {
+  sequence += 1;
+  return {
+    id: sequence,
+    type: 'top_up',
+    amount: 2000,
+    balanceAfter: 2000,
+    description: 'Added money to wallet',
+    bookingId: null,
+    createdAt: '2030-01-01T09:00:00.000Z',
     ...overrides,
   };
 }

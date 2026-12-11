@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { authApi, eventsApi } from '../api/endpoints';
+import { authApi, eventsApi, walletApi } from '../api/endpoints';
 import { makeBooking, makeEvent } from '../test/fixtures';
 import { regularUser, renderApp } from '../test/render';
 
@@ -15,6 +15,7 @@ beforeEach(() => {
   vi.mocked(authApi.me).mockResolvedValue(regularUser);
   vi.mocked(eventsApi.list).mockResolvedValue([rockNight, devConf]);
   vi.mocked(eventsApi.search).mockResolvedValue([devConf]);
+  vi.mocked(walletApi.get).mockResolvedValue({ balance: 5000, transactions: [] });
 });
 
 describe('EventsPage', () => {
@@ -68,6 +69,34 @@ describe('EventsPage', () => {
 
     expect(eventsApi.book).toHaveBeenCalledWith(rockNight.id, 1);
     expect(await screen.findByRole('status')).toHaveTextContent(/booked 1 ticket for rock night/i);
+    expect(screen.getByRole('status')).toHaveTextContent(/₹1,499 paid from your wallet/i);
     await waitFor(() => expect(eventsApi.list).toHaveBeenCalledTimes(2));
+  });
+
+  it('refreshes the wallet balance after paying for a booking', async () => {
+    vi.mocked(eventsApi.book).mockResolvedValue(makeBooking({ tickets: 1 }));
+    renderApp('/', { user: regularUser });
+    expect(await screen.findByRole('link', { name: 'Wallet balance ₹5,000' })).toBeInTheDocument();
+    vi.mocked(walletApi.get).mockResolvedValue({ balance: 3501, transactions: [] });
+    const card = screen.getByRole('heading', { name: 'Rock Night' }).closest('article')!;
+
+    await userEvent.click(within(card).getByRole('button', { name: /book/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /confirm booking/i }));
+
+    expect(await screen.findByRole('link', { name: 'Wallet balance ₹3,501' })).toBeInTheDocument();
+  });
+
+  it('asks the user to add money when the wallet cannot cover the tickets', async () => {
+    vi.mocked(walletApi.get).mockResolvedValue({ balance: 100, transactions: [] });
+    renderApp('/', { user: regularUser });
+    await screen.findByRole('link', { name: 'Wallet balance ₹100' });
+    const card = screen.getByRole('heading', { name: 'Rock Night' }).closest('article')!;
+
+    await userEvent.click(within(card).getByRole('button', { name: /book/i }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Rock Night' });
+    expect(within(dialog).getByRole('button', { name: /confirm booking/i })).toBeDisabled();
+    await userEvent.click(within(dialog).getByRole('link', { name: /add money/i }));
+    expect(await screen.findByRole('heading', { name: /my wallet/i })).toBeInTheDocument();
   });
 });

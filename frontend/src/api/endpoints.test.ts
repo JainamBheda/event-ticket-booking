@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { authApi, bookingsApi, eventsApi } from './endpoints';
+import { adminApi, authApi, bookingsApi, eventsApi, walletApi } from './endpoints';
 
 /** Records each request and answers with `body`. */
 function stubFetch(body: unknown, status = 200) {
@@ -78,8 +78,24 @@ describe('API endpoints', () => {
     await expect(bookingsApi.mine()).resolves.toEqual([{ id: 3 }]);
     expect(lastCall(fetchMock).url).toBe('/api/bookings/me');
 
-    fetchMock = stubFetch({ booking: { id: 3, status: 'cancelled' } });
-    await expect(bookingsApi.cancel(3)).resolves.toMatchObject({ status: 'cancelled' });
+    fetchMock = stubFetch({ booking: { id: 3, status: 'cancelled' }, refund: 2998 });
+    await expect(bookingsApi.cancel(3)).resolves.toEqual({ booking: { id: 3, status: 'cancelled' }, refund: 2998 });
     expect(lastCall(fetchMock)).toMatchObject({ url: '/api/bookings/3/cancel', method: 'POST' });
+  });
+
+  it('wallet endpoints read the balance and add demo money', async () => {
+    let fetchMock = stubFetch({ balance: 2000, transactions: [] });
+    await expect(walletApi.get()).resolves.toEqual({ balance: 2000, transactions: [] });
+    expect(lastCall(fetchMock).url).toBe('/api/wallet');
+
+    fetchMock = stubFetch({ balance: 7000, transaction: { id: 1 } });
+    await expect(walletApi.topUp(5000)).resolves.toEqual({ balance: 7000, transaction: { id: 1 } });
+    expect(lastCall(fetchMock)).toMatchObject({ url: '/api/wallet/top-up', method: 'POST', body: { amount: 5000 } });
+  });
+
+  it('the admin revenue endpoint returns the platform totals', async () => {
+    const fetchMock = stubFetch({ collected: 1500, refunded: 500, balance: 1000, transactions: [] });
+    await expect(adminApi.revenue()).resolves.toMatchObject({ collected: 1500, balance: 1000 });
+    expect(lastCall(fetchMock).url).toBe('/api/admin/revenue');
   });
 });

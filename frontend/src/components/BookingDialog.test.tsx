@@ -1,13 +1,22 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/client';
 import { makeEvent } from '../test/fixtures';
 import { BookingDialog } from './BookingDialog';
 
-function setup(seatsAvailable = 10, onConfirm = vi.fn().mockResolvedValue(undefined)) {
+function setup(
+  seatsAvailable = 10,
+  onConfirm = vi.fn().mockResolvedValue(undefined),
+  walletBalance: number | null = 100_000,
+) {
   const event = makeEvent({ name: 'Rock Night', price: 1499, seatsAvailable });
-  render(<BookingDialog event={event} onConfirm={onConfirm} onClose={vi.fn()} />);
+  render(
+    <MemoryRouter>
+      <BookingDialog event={event} walletBalance={walletBalance} onConfirm={onConfirm} onClose={vi.fn()} />
+    </MemoryRouter>,
+  );
   return { event, onConfirm };
 }
 
@@ -70,5 +79,30 @@ describe('BookingDialog', () => {
     await userEvent.click(screen.getByRole('button', { name: /confirm booking/i }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('only 1 seat is available');
+  });
+
+  it('shows the wallet balance and what is left after paying', () => {
+    setup(10, undefined, 5000);
+
+    expect(screen.getByTestId('wallet-balance-before')).toHaveTextContent('₹5,000');
+    expect(screen.getByTestId('wallet-balance-after')).toHaveTextContent('₹3,501');
+    expect(screen.getByRole('button', { name: /pay ₹1,499 & confirm booking/i })).toBeEnabled();
+  });
+
+  it('blocks paying more than the wallet holds and links to the wallet', async () => {
+    setup(10, undefined, 2000);
+
+    await userEvent.click(screen.getByRole('button', { name: /add a ticket/i }));
+
+    expect(screen.getByRole('button', { name: /confirm booking/i })).toBeDisabled();
+    expect(screen.getByText(/add ₹998 more to your wallet/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /add money/i })).toHaveAttribute('href', '/wallet');
+  });
+
+  it('lets the server decide while the balance is still unknown', () => {
+    setup(10, undefined, null);
+
+    expect(screen.queryByTestId('wallet-balance-before')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /confirm booking/i })).toBeEnabled();
   });
 });

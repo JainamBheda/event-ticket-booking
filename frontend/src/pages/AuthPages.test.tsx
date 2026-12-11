@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, tokenStorage } from '../api/client';
-import { authApi, bookingsApi, eventsApi } from '../api/endpoints';
+import { authApi, bookingsApi, eventsApi, walletApi } from '../api/endpoints';
 import { regularUser, renderApp } from '../test/render';
 
 vi.mock('../api/endpoints');
@@ -13,6 +13,7 @@ beforeEach(() => {
   vi.mocked(eventsApi.search).mockResolvedValue([]);
   vi.mocked(bookingsApi.mine).mockResolvedValue([]);
   vi.mocked(authApi.me).mockResolvedValue(regularUser);
+  vi.mocked(walletApi.get).mockResolvedValue({ balance: 0, transactions: [] });
 });
 
 describe('route protection', () => {

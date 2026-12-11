@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/client';
-import { authApi, eventsApi } from '../api/endpoints';
+import { adminApi, authApi, eventsApi, walletApi } from '../api/endpoints';
 import { makeEvent } from '../test/fixtures';
 import { adminUser, regularUser, renderApp } from '../test/render';
 
@@ -18,7 +18,36 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(authApi.me).mockResolvedValue(adminUser);
   vi.mocked(eventsApi.list).mockResolvedValue([rockNight]);
+  vi.mocked(walletApi.get).mockResolvedValue({ balance: 0, transactions: [] });
+  vi.mocked(adminApi.revenue).mockResolvedValue(revenue);
 });
+
+const customer = { id: 1, name: 'Asha Patel', email: 'asha@example.com' };
+const revenue = {
+  collected: 4497,
+  refunded: 1499,
+  balance: 2998,
+  transactions: [
+    {
+      id: 2,
+      type: 'refund' as const,
+      amount: -1499,
+      description: 'Refund for cancelled booking #3: Rock Night',
+      bookingId: 3,
+      createdAt: '2030-01-01T11:00:00.000Z',
+      user: customer,
+    },
+    {
+      id: 1,
+      type: 'payment' as const,
+      amount: 2998,
+      description: 'Payment for 2 x Rock Night (ROCK-1)',
+      bookingId: 4,
+      createdAt: '2030-01-01T10:00:00.000Z',
+      user: customer,
+    },
+  ],
+};
 
 describe('AdminPage access', () => {
   it('keeps regular users out and hides the Admin link', async () => {
@@ -39,6 +68,29 @@ describe('AdminPage', () => {
     expect(within(row).getByText('ROCK-1')).toBeInTheDocument();
     expect(within(row).getByText('₹1,499')).toBeInTheDocument();
     expect(within(row).getByText('40')).toBeInTheDocument();
+  });
+
+  it('shows the money collected from bookings, refunds paid out and the net balance', async () => {
+    renderApp('/admin', { user: adminUser });
+
+    const wallet = await screen.findByRole('region', { name: /platform wallet/i });
+    await waitFor(() => expect(within(wallet).getByTestId('revenue-collected')).toHaveTextContent('₹4,497'));
+    expect(within(wallet).getByTestId('revenue-refunded')).toHaveTextContent('₹1,499');
+    expect(within(wallet).getByTestId('revenue-balance')).toHaveTextContent('₹2,998');
+
+    const rows = within(within(wallet).getByRole('table')).getAllByRole('row').slice(1);
+    expect(rows[0]).toHaveTextContent(/refund for cancelled booking #3/i);
+    expect(rows[0]).toHaveTextContent('Asha Patel');
+    expect(rows[0]).toHaveTextContent('−₹1,499');
+    expect(rows[1]).toHaveTextContent('+₹2,998');
+  });
+
+  it('says when no payments have come in yet', async () => {
+    vi.mocked(adminApi.revenue).mockResolvedValue({ collected: 0, refunded: 0, balance: 0, transactions: [] });
+    renderApp('/admin', { user: adminUser });
+
+    const wallet = await screen.findByRole('region', { name: /platform wallet/i });
+    expect(await within(wallet).findByText(/no payments yet/i)).toBeInTheDocument();
   });
 
   it('creates an event from the form', async () => {
@@ -135,5 +187,7 @@ describe('AdminPage', () => {
 
     await waitFor(() => expect(eventsApi.remove).toHaveBeenCalledWith(rockNight.id));
     await waitFor(() => expect(eventsApi.list).toHaveBeenCalledTimes(2));
+    // Deleting an event refunds its bookings, so the revenue figures are reloaded too.
+    await waitFor(() => expect(adminApi.revenue).toHaveBeenCalledTimes(2));
   });
 });

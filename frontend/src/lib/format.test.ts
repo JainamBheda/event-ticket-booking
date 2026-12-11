@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatPrice, toIsoFromLocalInput, toLocalInputValue } from './format';
+import { formatMoney, formatPrice, toIsoFromLocalInput, toLocalInputValue } from './format';
 
 describe('formatPrice', () => {
   it('formats whole rupees without decimals, using Indian digit grouping', () => {
@@ -25,5 +25,19 @@ describe('datetime-local conversion', () => {
 
     expect(local).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
     expect(toIsoFromLocalInput(local)).toBe(iso);
+  });
+});
+
+describe('formatMoney', () => {
+  it('always shows an amount, including zero', () => {
+    expect(formatMoney(0)).toBe('₹0');
+    expect(formatMoney(2000)).toBe('₹2,000');
+    expect(formatMoney(1500.5)).toBe('₹1,500.50');
+  });
+
+  it('can show the sign of a ledger entry', () => {
+    expect(formatMoney(2000, { signed: true })).toBe('+₹2,000');
+    expect(formatMoney(-1499, { signed: true })).toBe('−₹1,499');
+    expect(formatMoney(0, { signed: true })).toBe('₹0');
   });
 });
