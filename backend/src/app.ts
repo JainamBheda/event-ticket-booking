@@ -6,6 +6,7 @@ import { systemClock, type Clock } from './clock';
 import type { Database } from './db/database';
 import { sqliteTransactionRunner } from './db/transaction';
 import { createAuthenticate } from './http/middleware/authenticate';
+import { createFrontendRouter } from './http/frontend';
 import { errorHandler, notFoundHandler } from './http/middleware/errorHandler';
 import { createAdminRouter } from './http/routes/adminRoutes';
 import { createAuthRouter } from './http/routes/authRoutes';
@@ -32,6 +33,8 @@ export interface AppDependencies {
   bcryptRounds?: number;
   /** Allowed browser origin(s). Defaults to any origin (tokens are sent in headers, not cookies). */
   corsOrigin?: string | string[];
+  /** Folder with the built frontend to serve next to the API (one-service deployment). Omit for API only. */
+  staticDir?: string | undefined;
 }
 
 /**
@@ -75,6 +78,9 @@ export function createApp(deps: AppDependencies): Express {
   app.use('/api/bookings', createBookingRouter(bookingService, authenticate));
   app.use('/api/wallet', createWalletRouter(walletService, authenticate));
   app.use('/api/admin', createAdminRouter(walletService, authenticate));
+  if (deps.staticDir) {
+    app.use(createFrontendRouter(deps.staticDir));
+  }
 
   app.use(notFoundHandler);
   app.use(errorHandler);

@@ -13,10 +13,12 @@ const app = createApp({
   jwtExpiresIn: config.jwtExpiresIn,
   bcryptRounds: config.bcryptRounds,
   corsOrigin: config.corsOrigin,
+  staticDir: config.staticDir,
 });
 
 const server = app.listen(config.port, () => {
   console.log(`Event Booking API listening on http://localhost:${config.port} (db: ${config.databasePath})`);
+  if (config.staticDir) console.log(`Serving the frontend from ${config.staticDir}`);
 });
 
 function shutdown(signal: string): void {

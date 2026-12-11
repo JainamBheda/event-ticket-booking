@@ -8,6 +8,8 @@ export interface AppConfig {
   bcryptRounds: number;
   /** "*" or a list of allowed browser origins. */
   corsOrigin: string | string[];
+  /** Built frontend to serve next to the API (e.g. ../frontend/dist); undefined = API only. */
+  staticDir: string | undefined;
 }
 
 const DEV_JWT_SECRET = 'dev-only-insecure-secret-change-me';
@@ -44,5 +46,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     jwtExpiresIn: env.JWT_EXPIRES_IN?.trim() || '1d',
     bcryptRounds: parseInteger('BCRYPT_ROUNDS', env.BCRYPT_ROUNDS, 10),
     corsOrigin: parseOrigins(env.CORS_ORIGIN),
+    staticDir: env.STATIC_DIR?.trim() || undefined,
   };
 }
