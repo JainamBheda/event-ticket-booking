@@ -7,6 +7,7 @@ import type { Database } from './db/database';
 import { sqliteTransactionRunner } from './db/transaction';
 import { createAuthenticate } from './http/middleware/authenticate';
 import { errorHandler, notFoundHandler } from './http/middleware/errorHandler';
+import { createAdminRouter } from './http/routes/adminRoutes';
 import { createAuthRouter } from './http/routes/authRoutes';
 import { createBookingRouter } from './http/routes/bookingRoutes';
 import { createEventRouter } from './http/routes/eventRoutes';
@@ -56,8 +57,9 @@ export function createApp(deps: AppDependencies): Express {
     tokens,
     clock,
   );
-  const eventService = new EventService(events, clock);
-  const bookingService = new BookingService(events, bookings, transaction, clock);
+  const bookingService = new BookingService(events, bookings, walletService, transaction, clock);
+  // Deleting an event first refunds its confirmed bookings (BookingService is a deletion hook).
+  const eventService = new EventService(events, clock, transaction, [bookingService]);
 
   // HTTP
   const authenticate = createAuthenticate(tokens, users);
@@ -72,6 +74,7 @@ export function createApp(deps: AppDependencies): Express {
   app.use('/api/events', createEventRouter(eventService, bookingService, authenticate));
   app.use('/api/bookings', createBookingRouter(bookingService, authenticate));
   app.use('/api/wallet', createWalletRouter(walletService, authenticate));
+  app.use('/api/admin', createAdminRouter(walletService, authenticate));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

@@ -31,6 +31,13 @@ export class UnauthorizedError extends AppError {
   }
 }
 
+/** 402 - the action needs more money than the caller's wallet holds. */
+export class PaymentRequiredError extends AppError {
+  constructor(message: string, code = 'INSUFFICIENT_FUNDS') {
+    super(402, code, message);
+  }
+}
+
 /** 403 - the caller is authenticated but not allowed to perform the action. */
 export class ForbiddenError extends AppError {
   constructor(message = 'You are not allowed to perform this action', code = 'FORBIDDEN') {

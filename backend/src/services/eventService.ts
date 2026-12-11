@@ -1,15 +1,26 @@
 import type { Clock } from '../clock';
 import { isUniqueConstraintError } from '../db/sqliteErrors';
+import type { TransactionRunner } from '../db/transaction';
 import type { Event } from '../domain/event';
 import { ConflictError, NotFoundError, ValidationError } from '../errors';
 import type { CreateEventInput, UpdateEventInput } from '../http/validation/eventSchemas';
 import type { EventRepository, EventSearchCriteria } from '../repositories/eventRepository';
+
+/**
+ * Something that must happen, inside the same transaction, just before an event is deleted
+ * (e.g. refunding its bookings). New behaviour plugs in here without changing EventService.
+ */
+export interface EventDeletionHook {
+  beforeEventDeleted(event: Event): void;
+}
 
 /** Event management and browsing. Enforces the unique-code and future-date rules. */
 export class EventService {
   constructor(
     private readonly events: EventRepository,
     private readonly clock: Clock,
+    private readonly transaction: TransactionRunner = (work) => work(),
+    private readonly deletionHooks: EventDeletionHook[] = [],
   ) {}
 
   /** All events that have not started yet, soonest first. */
@@ -47,8 +58,13 @@ export class EventService {
     return updated;
   }
 
+  /** Deletes an event (its bookings go with it) after running the deletion hooks, atomically. */
   delete(id: number): void {
-    if (!this.events.delete(id)) throw eventNotFound();
+    this.transaction(() => {
+      const event = this.getOrThrow(id);
+      for (const hook of this.deletionHooks) hook.beforeEventDeleted(event);
+      if (!this.events.delete(id)) throw eventNotFound();
+    });
   }
 
   /** Adds `seats` (a whole number >= 1) to an event, e.g. when a bigger venue is opened up. */

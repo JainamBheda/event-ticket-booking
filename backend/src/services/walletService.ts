@@ -1,17 +1,20 @@
 import type { Clock } from '../clock';
 import type { TransactionRunner } from '../db/transaction';
-import type { Wallet, WalletTransaction } from '../domain/wallet';
-import { NotFoundError } from '../errors';
+import { formatRupees } from '../domain/money';
+import type { PlatformRevenue, Wallet, WalletTransaction } from '../domain/wallet';
+import { NotFoundError, PaymentRequiredError } from '../errors';
 import type { WalletRepository } from '../repositories/walletRepository';
+import type { Payments } from './payments';
 
-/** How many ledger entries the wallet page shows. */
+/** How many ledger entries the wallet and revenue pages show. */
 const HISTORY_LIMIT = 50;
 
 /**
- * The demo wallet: users add play money and pay for bookings with it.
+ * The demo wallet: users add play money and pay for bookings with it; the platform
+ * (admin) side sees the money collected and refunded.
  * Every change to a balance is written together with a ledger entry, in one transaction.
  */
-export class WalletService {
+export class WalletService implements Payments {
   constructor(
     private readonly wallets: WalletRepository,
     private readonly transaction: TransactionRunner,
@@ -30,16 +33,74 @@ export class WalletService {
     return this.transaction(() => {
       this.balanceOrThrow(userId);
       const balanceCents = this.wallets.credit(userId, amountCents);
-      const transaction = this.wallets.record({
-        userId,
-        bookingId: null,
-        type: 'top_up',
-        amountCents,
-        balanceAfterCents: balanceCents,
-        description: 'Added money to wallet',
-        createdAt: this.clock.now().toISOString(),
-      });
+      const transaction = this.record(userId, null, 'top_up', amountCents, balanceCents, 'Added money to wallet');
       return { balanceCents, transaction };
+    });
+  }
+
+  chargeForBooking({
+    userId,
+    bookingId,
+    amountCents,
+    description,
+  }: {
+    userId: number;
+    bookingId: number;
+    amountCents: number;
+    description: string;
+  }): void {
+    this.transaction(() => {
+      const balanceCents = this.wallets.debit(userId, amountCents);
+      if (balanceCents === undefined) {
+        const available = this.wallets.balanceOf(userId) ?? 0;
+        throw new PaymentRequiredError(
+          `Insufficient wallet balance: this booking costs ${formatRupees(amountCents)} but your wallet has ` +
+            `${formatRupees(available)}. Add money to your wallet and try again.`,
+        );
+      }
+      this.record(userId, bookingId, 'payment', -amountCents, balanceCents, description);
+    });
+  }
+
+  refundBooking({ userId, bookingId, description }: { userId: number; bookingId: number; description: string }): number {
+    return this.transaction(() => {
+      // Refund exactly what is still held, so a booking is never refunded twice and
+      // bookings made before wallets existed (never paid) get nothing back.
+      const heldCents = this.wallets.netPaidForBooking(bookingId);
+      if (heldCents <= 0) return 0;
+      const balanceCents = this.wallets.credit(userId, heldCents);
+      this.record(userId, bookingId, 'refund', heldCents, balanceCents, description);
+      return heldCents;
+    });
+  }
+
+  /** The admin view: what has come in from bookings, what went back out, and recent activity. */
+  platformRevenue(): PlatformRevenue {
+    const { collectedCents, refundedCents } = this.wallets.platformTotals();
+    return {
+      collectedCents,
+      refundedCents,
+      balanceCents: collectedCents - refundedCents,
+      transactions: this.wallets.recentPlatformActivity(HISTORY_LIMIT),
+    };
+  }
+
+  private record(
+    userId: number,
+    bookingId: number | null,
+    type: WalletTransaction['type'],
+    amountCents: number,
+    balanceAfterCents: number,
+    description: string,
+  ): WalletTransaction {
+    return this.wallets.record({
+      userId,
+      bookingId,
+      type,
+      amountCents,
+      balanceAfterCents,
+      description,
+      createdAt: this.clock.now().toISOString(),
     });
   }
 

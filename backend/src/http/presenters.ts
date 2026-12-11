@@ -1,7 +1,23 @@
 import type { BookingDetails } from '../domain/booking';
 import type { Event } from '../domain/event';
 import { fromCents } from '../domain/money';
-import type { WalletTransaction } from '../domain/wallet';
+import type { PlatformTransaction, WalletTransaction } from '../domain/wallet';
+
+/**
+ * Shapes a payment or refund for the admin. The amount is from the platform's side:
+ * positive when money comes in (payment), negative when it goes out (refund).
+ */
+export function presentPlatformTransaction(transaction: PlatformTransaction) {
+  return {
+    id: transaction.id,
+    type: transaction.type,
+    amount: fromCents(-transaction.amountCents),
+    description: transaction.description,
+    bookingId: transaction.bookingId,
+    createdAt: transaction.createdAt,
+    user: transaction.user,
+  };
+}
 
 /** Shapes a wallet ledger entry for the API (amounts in rupees, signed from the user's side). */
 export function presentWalletTransaction(transaction: WalletTransaction) {

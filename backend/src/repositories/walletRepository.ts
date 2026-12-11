@@ -1,5 +1,5 @@
 import type { Database } from '../db/database';
-import type { WalletTransaction, WalletTransactionType } from '../domain/wallet';
+import type { PlatformTransaction, WalletTransaction, WalletTransactionType } from '../domain/wallet';
 
 export type NewWalletTransaction = Omit<WalletTransaction, 'id'>;
 
@@ -9,9 +9,20 @@ export interface WalletRepository {
   balanceOf(userId: number): number | undefined;
   /** Adds money and returns the new balance. */
   credit(userId: number, amountCents: number): number;
+  /**
+   * Takes money only if the balance covers it (one atomic statement).
+   * Returns the new balance, or undefined when the balance is too low.
+   */
+  debit(userId: number, amountCents: number): number | undefined;
   record(entry: NewWalletTransaction): WalletTransaction;
   /** The user's most recent ledger entries, newest first. */
   historyOf(userId: number, limit: number): WalletTransaction[];
+  /** What is still held for a booking: payments minus refunds, in cents (0 if never paid). */
+  netPaidForBooking(bookingId: number): number;
+  /** Totals of booking payments and refunds across all users, in cents. */
+  platformTotals(): { collectedCents: number; refundedCents: number };
+  /** Most recent payments and refunds across all users, newest first. */
+  recentPlatformActivity(limit: number): PlatformTransaction[];
 }
 
 interface WalletTransactionRow {
@@ -23,6 +34,11 @@ interface WalletTransactionRow {
   balance_after_cents: number;
   description: string;
   created_at: string;
+}
+
+interface PlatformTransactionRow extends WalletTransactionRow {
+  user_name: string;
+  user_email: string;
 }
 
 function toWalletTransaction(row: WalletTransactionRow): WalletTransaction {
@@ -55,6 +71,15 @@ export class SqliteWalletRepository implements WalletRepository {
     return this.balanceOf(userId) ?? 0;
   }
 
+  debit(userId: number, amountCents: number): number | undefined {
+    const result = this.db
+      .prepare(
+        'UPDATE users SET wallet_balance_cents = wallet_balance_cents - ? WHERE id = ? AND wallet_balance_cents >= ?',
+      )
+      .run(amountCents, userId, amountCents);
+    return result.changes > 0 ? this.balanceOf(userId) : undefined;
+  }
+
   record(entry: NewWalletTransaction): WalletTransaction {
     const result = this.db
       .prepare(
@@ -81,5 +106,43 @@ export class SqliteWalletRepository implements WalletRepository {
       )
       .all(userId, limit) as unknown as WalletTransactionRow[];
     return rows.map(toWalletTransaction);
+  }
+
+  netPaidForBooking(bookingId: number): number {
+    // Payments are negative and refunds positive (user's side), so the sum is minus what is held.
+    const row = this.db
+      .prepare(
+        "SELECT COALESCE(SUM(amount_cents), 0) AS total FROM wallet_transactions WHERE booking_id = ? AND type IN ('payment', 'refund')",
+      )
+      .get(bookingId) as { total: number };
+    return -row.total;
+  }
+
+  platformTotals(): { collectedCents: number; refundedCents: number } {
+    const row = this.db
+      .prepare(
+        `SELECT COALESCE(SUM(CASE WHEN type = 'payment' THEN -amount_cents END), 0) AS collected,
+                COALESCE(SUM(CASE WHEN type = 'refund'  THEN  amount_cents END), 0) AS refunded
+           FROM wallet_transactions`,
+      )
+      .get() as { collected: number; refunded: number };
+    return { collectedCents: row.collected, refundedCents: row.refunded };
+  }
+
+  recentPlatformActivity(limit: number): PlatformTransaction[] {
+    const rows = this.db
+      .prepare(
+        `SELECT t.*, u.name AS user_name, u.email AS user_email
+           FROM wallet_transactions t
+           JOIN users u ON u.id = t.user_id
+          WHERE t.type IN ('payment', 'refund')
+          ORDER BY t.created_at DESC, t.id DESC
+          LIMIT ?`,
+      )
+      .all(limit) as unknown as PlatformTransactionRow[];
+    return rows.map((row) => ({
+      ...toWalletTransaction(row),
+      user: { id: row.user_id, name: row.user_name, email: row.user_email },
+    }));
   }
 }

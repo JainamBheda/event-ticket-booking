@@ -8,6 +8,7 @@ import { errorHandler } from '../../src/http/middleware/errorHandler';
 import type { BookingRepository } from '../../src/repositories/bookingRepository';
 import type { EventRepository } from '../../src/repositories/eventRepository';
 import { BookingService } from '../../src/services/bookingService';
+import type { Payments } from '../../src/services/payments';
 import { TestClock } from '../helpers/testApp';
 
 describe('isUniqueConstraintError', () => {
@@ -77,10 +78,12 @@ describe('BookingService with test doubles', () => {
       reserveSeats: () => false,
     } as unknown as EventRepository;
     const bookings = { create: vi.fn() } as unknown as BookingRepository;
-    const service = new BookingService(events, bookings, (work) => work(), new TestClock());
+    const payments = fakePayments();
+    const service = new BookingService(events, bookings, payments, (work) => work(), new TestClock());
 
     expect(() => service.book(7, event.id, 2)).toThrow(expect.objectContaining({ code: 'INSUFFICIENT_SEATS' }));
     expect(bookings.create).not.toHaveBeenCalled();
+    expect(payments.chargeForBooking).not.toHaveBeenCalled();
   });
 
   it('refuses a second cancellation that lost a race to the first', () => {
@@ -103,11 +106,17 @@ describe('BookingService with test doubles', () => {
       // Simulates a concurrent cancel already flipping the status.
       markCancelled: () => false,
     } as unknown as BookingRepository;
-    const service = new BookingService(events, bookings, (work) => work(), new TestClock());
+    const payments = fakePayments();
+    const service = new BookingService(events, bookings, payments, (work) => work(), new TestClock());
 
     expect(() => service.cancel(7, booking.id)).toThrow(
       expect.objectContaining({ code: 'BOOKING_ALREADY_CANCELLED' }),
     );
     expect(increaseSeats).not.toHaveBeenCalled();
+    expect(payments.refundBooking).not.toHaveBeenCalled();
   });
 });
+
+function fakePayments() {
+  return { chargeForBooking: vi.fn(), refundBooking: vi.fn().mockReturnValue(0) } satisfies Payments;
+}

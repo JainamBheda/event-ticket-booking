@@ -25,3 +25,19 @@ export interface Wallet {
   balanceCents: number;
   transactions: WalletTransaction[];
 }
+
+/** A payment or refund as the platform (admin) sees it, with the customer involved. */
+export interface PlatformTransaction extends WalletTransaction {
+  user: { id: number; name: string; email: string };
+}
+
+/**
+ * The platform's side of the wallet: money taken for bookings minus refunds paid out.
+ * Top-ups are demo money entering the system, not revenue, so they are not counted.
+ */
+export interface PlatformRevenue {
+  collectedCents: number;
+  refundedCents: number;
+  balanceCents: number;
+  transactions: PlatformTransaction[];
+}

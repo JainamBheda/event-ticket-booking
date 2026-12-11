@@ -10,6 +10,8 @@ export interface BookingRepository {
   findById(id: number): BookingWithEvent | undefined;
   /** A user's bookings, newest first. */
   findByUser(userId: number): BookingWithEvent[];
+  /** Confirmed (not cancelled) bookings for an event. */
+  findConfirmedByEvent(eventId: number): BookingWithEvent[];
   /** Cancels a confirmed booking. Returns false if it was not confirmed (e.g. already cancelled). */
   markCancelled(id: number, cancelledAt: string): boolean;
 }
@@ -98,6 +100,13 @@ export class SqliteBookingRepository implements BookingRepository {
     const rows = this.db
       .prepare(`${SELECT_WITH_EVENT} WHERE b.user_id = ? ORDER BY b.booked_at DESC, b.id DESC`)
       .all(userId) as unknown as BookingRow[];
+    return rows.map(toBookingWithEvent);
+  }
+
+  findConfirmedByEvent(eventId: number): BookingWithEvent[] {
+    const rows = this.db
+      .prepare(`${SELECT_WITH_EVENT} WHERE b.event_id = ? AND b.status = 'confirmed' ORDER BY b.id`)
+      .all(eventId) as unknown as BookingRow[];
     return rows.map(toBookingWithEvent);
   }
 
