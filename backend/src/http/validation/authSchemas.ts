@@ -19,4 +19,10 @@ export const registerSchema = z.object({
     .max(128, 'Password must be at most 128 characters'),
 });
 
+export const loginSchema = z.object({
+  email,
+  password: z.string({ error: 'Password is required' }).min(1, 'Password is required'),
+});
+
 export type RegisterInput = z.output<typeof registerSchema>;
+export type LoginInput = z.output<typeof loginSchema>;

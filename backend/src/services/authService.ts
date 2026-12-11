@@ -3,8 +3,8 @@ import type { TokenService } from '../auth/tokenService';
 import type { Clock } from '../clock';
 import { isUniqueConstraintError } from '../db/sqliteErrors';
 import { toPublicUser, type PublicUser, type User } from '../domain/user';
-import { ConflictError } from '../errors';
-import type { RegisterInput } from '../http/validation/authSchemas';
+import { ConflictError, UnauthorizedError } from '../errors';
+import type { LoginInput, RegisterInput } from '../http/validation/authSchemas';
 import type { UserRepository } from '../repositories/userRepository';
 
 export interface AuthResult {
@@ -43,6 +43,19 @@ export class AuthService {
       throw error;
     }
 
+    return this.authResultFor(user);
+  }
+
+  /**
+   * Logs a user in. An unknown email and a wrong password produce the same error,
+   * so the endpoint can't be used to discover which emails are registered.
+   */
+  async login(input: LoginInput): Promise<AuthResult> {
+    const user = this.users.findByEmail(input.email);
+    const passwordMatches = user ? await this.hasher.verify(input.password, user.passwordHash) : false;
+    if (!user || !passwordMatches) {
+      throw new UnauthorizedError('Invalid email or password', 'INVALID_CREDENTIALS');
+    }
     return this.authResultFor(user);
   }
 
