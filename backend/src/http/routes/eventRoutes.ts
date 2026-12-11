@@ -1,8 +1,12 @@
 import { Router, type RequestHandler } from 'express';
+import type { BookingService } from '../../services/bookingService';
 import type { EventService } from '../../services/eventService';
 import { requireAdmin } from '../middleware/requireAdmin';
-import { presentEvent } from '../presenters';
+import { presentBooking, presentEvent } from '../presenters';
+import { currentUser } from '../requestContext';
+import { bookTicketsSchema } from '../validation/bookingSchemas';
 import {
+  addSeatsSchema,
   createEventSchema,
   searchEventsSchema,
   updateEventSchema,
@@ -10,7 +14,11 @@ import {
 import { parseId, parseOrThrow } from '../validation/validate';
 
 /** /api/events - every route requires a logged-in user; writes require an admin. */
-export function createEventRouter(eventService: EventService, authenticate: RequestHandler): Router {
+export function createEventRouter(
+  eventService: EventService,
+  bookingService: BookingService,
+  authenticate: RequestHandler,
+): Router {
   const router = Router();
   router.use(authenticate);
 
@@ -38,6 +46,19 @@ export function createEventRouter(eventService: EventService, authenticate: Requ
   router.delete('/:id', requireAdmin, (req, res) => {
     eventService.delete(parseId(req.params.id, 'Event id'));
     res.status(204).end();
+  });
+
+  router.post('/:id/book', (req, res) => {
+    const eventId = parseId(req.params.id, 'Event id');
+    const { tickets } = parseOrThrow(bookTicketsSchema, req.body ?? {});
+    const booking = bookingService.book(currentUser(req).id, eventId, tickets);
+    res.status(201).json({ booking: presentBooking(booking) });
+  });
+
+  router.post('/:id/add-seats', requireAdmin, (req, res) => {
+    const eventId = parseId(req.params.id, 'Event id');
+    const { seats } = parseOrThrow(addSeatsSchema, req.body ?? {});
+    res.json({ event: presentEvent(eventService.addSeats(eventId, seats)) });
   });
 
   return router;

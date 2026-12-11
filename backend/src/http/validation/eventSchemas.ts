@@ -81,6 +81,14 @@ export const updateEventSchema = z
 
 export type UpdateEventInput = z.output<typeof updateEventSchema>;
 
+/** POST /api/events/:id/add-seats - e.g. { "seats": 50 } */
+export const addSeatsSchema = z.object({
+  seats: z
+    .int({ error: 'Seats must be a whole number' })
+    .min(1, 'Add at least 1 seat')
+    .max(MAX_SEATS, `You can add at most ${MAX_SEATS} seats at a time`),
+});
+
 // ---------------------------------------------------------------------------
 // Search (query string)
 // ---------------------------------------------------------------------------

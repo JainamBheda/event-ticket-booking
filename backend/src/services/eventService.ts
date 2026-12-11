@@ -51,6 +51,12 @@ export class EventService {
     if (!this.events.delete(id)) throw eventNotFound();
   }
 
+  /** Adds `seats` (a whole number >= 1) to an event, e.g. when a bigger venue is opened up. */
+  addSeats(id: number, seats: number): Event {
+    if (!this.events.increaseSeats(id, seats)) throw eventNotFound();
+    return this.getOrThrow(id);
+  }
+
   private getOrThrow(id: number): Event {
     const event = this.events.findById(id);
     if (!event) throw eventNotFound();

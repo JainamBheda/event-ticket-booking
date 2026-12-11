@@ -10,6 +10,11 @@ export const EVENT_CATEGORIES = [
 
 export type EventCategory = (typeof EVENT_CATEGORIES)[number];
 
+/** True once the event's start time has been reached; started events can't be booked or cancelled. */
+export function hasStarted(event: { startsAt: string }, now: Date): boolean {
+  return new Date(event.startsAt) <= now;
+}
+
 /** An event as the rest of the application sees it (money is kept in cents). */
 export interface Event {
   id: number;

@@ -4,13 +4,16 @@ import { BcryptPasswordHasher } from './auth/passwordHasher';
 import { JwtTokenService } from './auth/tokenService';
 import { systemClock, type Clock } from './clock';
 import type { Database } from './db/database';
+import { sqliteTransactionRunner } from './db/transaction';
 import { createAuthenticate } from './http/middleware/authenticate';
 import { errorHandler, notFoundHandler } from './http/middleware/errorHandler';
 import { createAuthRouter } from './http/routes/authRoutes';
 import { createEventRouter } from './http/routes/eventRoutes';
+import { SqliteBookingRepository } from './repositories/bookingRepository';
 import { SqliteEventRepository } from './repositories/eventRepository';
 import { SqliteUserRepository } from './repositories/userRepository';
 import { AuthService } from './services/authService';
+import { BookingService } from './services/bookingService';
 import { EventService } from './services/eventService';
 
 export interface AppDependencies {
@@ -33,7 +36,12 @@ export interface AppDependencies {
 export function createApp(deps: AppDependencies): Express {
   const clock = deps.clock ?? systemClock;
 
+  // Repositories (SQLite)
   const users = new SqliteUserRepository(deps.db);
+  const events = new SqliteEventRepository(deps.db);
+  const bookings = new SqliteBookingRepository(deps.db);
+
+  // Services (business rules)
   const tokens = new JwtTokenService(deps.jwtSecret, deps.jwtExpiresIn ?? '1d');
   const authService = new AuthService(
     users,
@@ -41,9 +49,16 @@ export function createApp(deps: AppDependencies): Express {
     tokens,
     clock,
   );
-  const authenticate = createAuthenticate(tokens, users);
-  const eventService = new EventService(new SqliteEventRepository(deps.db), clock);
+  const eventService = new EventService(events, clock);
+  const bookingService = new BookingService(
+    events,
+    bookings,
+    sqliteTransactionRunner(deps.db),
+    clock,
+  );
 
+  // HTTP
+  const authenticate = createAuthenticate(tokens, users);
   const app = express();
   app.use(cors({ origin: deps.corsOrigin ?? '*' }));
   app.use(express.json());
@@ -52,7 +67,7 @@ export function createApp(deps: AppDependencies): Express {
     res.json({ status: 'ok' });
   });
   app.use('/api/auth', createAuthRouter(authService, authenticate));
-  app.use('/api/events', createEventRouter(eventService, authenticate));
+  app.use('/api/events', createEventRouter(eventService, bookingService, authenticate));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

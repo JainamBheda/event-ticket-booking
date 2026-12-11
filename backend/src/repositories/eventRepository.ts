@@ -45,6 +45,13 @@ export interface EventRepository {
   create(event: NewEvent): Event;
   update(id: number, changes: EventChanges): Event | undefined;
   delete(id: number): boolean;
+  /**
+   * Atomically takes `count` seats if at least that many are left.
+   * Returns false (and changes nothing) when there aren't enough seats.
+   */
+  reserveSeats(id: number, count: number): boolean;
+  /** Adds `count` seats back (cancellation) or on top (admin). Returns false if the event is missing. */
+  increaseSeats(id: number, count: number): boolean;
 }
 
 interface EventRow {
@@ -163,5 +170,23 @@ export class SqliteEventRepository implements EventRepository {
 
   delete(id: number): boolean {
     return this.db.prepare('DELETE FROM events WHERE id = ?').run(id).changes > 0;
+  }
+
+  reserveSeats(id: number, count: number): boolean {
+    // The WHERE clause makes check-and-decrement a single atomic statement,
+    // so concurrent bookings can never oversell.
+    const result = this.db
+      .prepare(
+        'UPDATE events SET seats_available = seats_available - ? WHERE id = ? AND seats_available >= ?',
+      )
+      .run(count, id, count);
+    return result.changes > 0;
+  }
+
+  increaseSeats(id: number, count: number): boolean {
+    const result = this.db
+      .prepare('UPDATE events SET seats_available = seats_available + ? WHERE id = ?')
+      .run(count, id);
+    return result.changes > 0;
   }
 }
