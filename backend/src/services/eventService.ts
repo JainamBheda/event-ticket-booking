@@ -27,14 +27,16 @@ export class EventService {
   }
 
   update(id: number, changes: UpdateEventInput): Event {
-    this.getOrThrow(id);
+    const existing = this.getOrThrow(id);
     if (changes.startsAt !== undefined) this.assertStartsInFuture(changes.startsAt);
     if (changes.code !== undefined) this.assertCodeAvailable(changes.code, id);
 
     const updatedAt = this.clock.now().toISOString();
-    const updated = this.withUniqueCodeGuard(changes.code ?? '', () =>
+    const codeAfterUpdate = changes.code ?? existing.code;
+    const updated = this.withUniqueCodeGuard(codeAfterUpdate, () =>
       this.events.update(id, { ...changes, updatedAt }),
     );
+    // The event can only vanish here if it was deleted concurrently.
     if (!updated) throw eventNotFound();
     return updated;
   }
