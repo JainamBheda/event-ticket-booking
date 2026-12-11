@@ -1,6 +1,20 @@
 import type { BookingDetails } from '../domain/booking';
 import type { Event } from '../domain/event';
 import { fromCents } from '../domain/money';
+import type { WalletTransaction } from '../domain/wallet';
+
+/** Shapes a wallet ledger entry for the API (amounts in rupees, signed from the user's side). */
+export function presentWalletTransaction(transaction: WalletTransaction) {
+  return {
+    id: transaction.id,
+    type: transaction.type,
+    amount: fromCents(transaction.amountCents),
+    balanceAfter: fromCents(transaction.balanceAfterCents),
+    description: transaction.description,
+    bookingId: transaction.bookingId,
+    createdAt: transaction.createdAt,
+  };
+}
 
 /** Shapes a booking for the API, with the event it belongs to. */
 export function presentBooking(booking: BookingDetails) {

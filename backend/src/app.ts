@@ -10,12 +10,15 @@ import { errorHandler, notFoundHandler } from './http/middleware/errorHandler';
 import { createAuthRouter } from './http/routes/authRoutes';
 import { createBookingRouter } from './http/routes/bookingRoutes';
 import { createEventRouter } from './http/routes/eventRoutes';
+import { createWalletRouter } from './http/routes/walletRoutes';
 import { SqliteBookingRepository } from './repositories/bookingRepository';
 import { SqliteEventRepository } from './repositories/eventRepository';
 import { SqliteUserRepository } from './repositories/userRepository';
+import { SqliteWalletRepository } from './repositories/walletRepository';
 import { AuthService } from './services/authService';
 import { BookingService } from './services/bookingService';
 import { EventService } from './services/eventService';
+import { WalletService } from './services/walletService';
 
 export interface AppDependencies {
   db: Database;
@@ -41,9 +44,12 @@ export function createApp(deps: AppDependencies): Express {
   const users = new SqliteUserRepository(deps.db);
   const events = new SqliteEventRepository(deps.db);
   const bookings = new SqliteBookingRepository(deps.db);
+  const wallets = new SqliteWalletRepository(deps.db);
+  const transaction = sqliteTransactionRunner(deps.db);
 
   // Services (business rules)
   const tokens = new JwtTokenService(deps.jwtSecret, deps.jwtExpiresIn ?? '1d');
+  const walletService = new WalletService(wallets, transaction, clock);
   const authService = new AuthService(
     users,
     new BcryptPasswordHasher(deps.bcryptRounds ?? 10),
@@ -51,12 +57,7 @@ export function createApp(deps: AppDependencies): Express {
     clock,
   );
   const eventService = new EventService(events, clock);
-  const bookingService = new BookingService(
-    events,
-    bookings,
-    sqliteTransactionRunner(deps.db),
-    clock,
-  );
+  const bookingService = new BookingService(events, bookings, transaction, clock);
 
   // HTTP
   const authenticate = createAuthenticate(tokens, users);
@@ -70,6 +71,7 @@ export function createApp(deps: AppDependencies): Express {
   app.use('/api/auth', createAuthRouter(authService, authenticate));
   app.use('/api/events', createEventRouter(eventService, bookingService, authenticate));
   app.use('/api/bookings', createBookingRouter(bookingService, authenticate));
+  app.use('/api/wallet', createWalletRouter(walletService, authenticate));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

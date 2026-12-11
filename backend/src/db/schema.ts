@@ -3,14 +3,15 @@ import { EVENT_CATEGORIES } from '../domain/event';
 const categoryList = EVENT_CATEGORIES.map((category) => `'${category}'`).join(', ');
 
 /**
- * Database schema. Every statement is idempotent so it can run on each start-up.
+ * Version 1: users, events and bookings. Idempotent (IF NOT EXISTS), so it is also safe on
+ * databases created before schema versions were tracked.
  *
  * Notes:
  * - Dates are stored as ISO 8601 UTC strings, which sort and compare correctly as text.
  * - Money is stored as integer cents to avoid floating-point rounding errors.
  * - Bookings copy the ticket price at booking time, so later price changes don't rewrite history.
  */
-export const SCHEMA_SQL = `
+const BASE_SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
   id            INTEGER PRIMARY KEY AUTOINCREMENT,
   name          TEXT    NOT NULL,
@@ -50,3 +51,37 @@ CREATE TABLE IF NOT EXISTS bookings (
 CREATE INDEX IF NOT EXISTS idx_bookings_user_id ON bookings (user_id);
 CREATE INDEX IF NOT EXISTS idx_bookings_event_id ON bookings (event_id);
 `;
+
+/**
+ * Version 2: the demo wallet.
+ * - Each user has a balance (cents, never negative).
+ * - Every movement of money is an append-only ledger entry with the balance after it.
+ *   amount_cents is signed from the user's point of view: + top-up/refund, - payment.
+ * - The description is a snapshot ("Payment for 2 x Rock Night"), so history survives
+ *   even if the event or booking is later deleted (booking_id becomes NULL).
+ */
+const WALLET_SCHEMA = `
+ALTER TABLE users ADD COLUMN wallet_balance_cents INTEGER NOT NULL DEFAULT 0
+  CHECK (wallet_balance_cents >= 0);
+
+CREATE TABLE IF NOT EXISTS wallet_transactions (
+  id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id             INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  booking_id          INTEGER REFERENCES bookings (id) ON DELETE SET NULL,
+  type                TEXT    NOT NULL CHECK (type IN ('top_up', 'payment', 'refund')),
+  amount_cents        INTEGER NOT NULL,
+  balance_after_cents INTEGER NOT NULL CHECK (balance_after_cents >= 0),
+  description         TEXT    NOT NULL,
+  created_at          TEXT    NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_wallet_transactions_user_id ON wallet_transactions (user_id);
+CREATE INDEX IF NOT EXISTS idx_wallet_transactions_booking_id ON wallet_transactions (booking_id);
+`;
+
+/**
+ * Ordered schema migrations. The database's `PRAGMA user_version` records how many have
+ * been applied, so existing database files are upgraded in place on start-up.
+ * Never edit a released migration - append a new one.
+ */
+export const MIGRATIONS: readonly string[] = [BASE_SCHEMA, WALLET_SCHEMA];
