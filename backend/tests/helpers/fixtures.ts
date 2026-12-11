@@ -83,6 +83,26 @@ export async function createEvent(
   return response.body.event;
 }
 
+/** Books tickets through the API and returns the raw response. */
+export function bookTickets(ctx: TestContext, token: string, eventId: number, tickets: unknown) {
+  return request(ctx.app)
+    .post(`/api/events/${eventId}/book`)
+    .set('Authorization', `Bearer ${token}`)
+    .send({ tickets });
+}
+
+/** Reads an event's current seat count straight from the database. */
+export function seatsOf(ctx: TestContext, eventId: number): number {
+  const row = ctx.db.prepare('SELECT seats_available FROM events WHERE id = ?').get(eventId);
+  return Number(row?.seats_available);
+}
+
+/** Counts stored bookings for an event. */
+export function bookingCount(ctx: TestContext, eventId: number): number {
+  const row = ctx.db.prepare('SELECT COUNT(*) AS count FROM bookings WHERE event_id = ?').get(eventId);
+  return Number(row?.count);
+}
+
 export function bearer(token: string): [string, string] {
   return ['Authorization', `Bearer ${token}`];
 }
