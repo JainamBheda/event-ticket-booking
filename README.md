@@ -1,5 +1,7 @@
 # TicketNest - Event Ticket Booking System
 
+[![CI](https://github.com/JainamBheda/event-ticket-booking/actions/workflows/ci.yml/badge.svg)](https://github.com/JainamBheda/event-ticket-booking/actions/workflows/ci.yml)
+
 TicketNest is a full-stack event ticket booking application built for the **Incubyte TDD Kata**, test-first.
 
 - **Customers** register, browse and search upcoming concerts, conferences, sports matches, theatre, comedy and
