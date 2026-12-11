@@ -151,3 +151,146 @@ describe('GET /api/events (list upcoming events)', () => {
     expect(response.body.events.map((e: { name: string }) => e.name)).toEqual(['Still upcoming']);
   });
 });
+
+describe('PUT /api/events/:id (update event)', () => {
+  let ctx: TestContext;
+  let admin: AuthenticatedUser;
+
+  beforeEach(async () => {
+    ctx = createTestContext();
+    admin = await createAdmin(ctx);
+  });
+
+  it('lets an admin update some of the details and keeps the rest', async () => {
+    const event = await createEvent(ctx, admin.token, { name: 'Old name', price: 20 });
+    ctx.clock.set('2030-01-02T00:00:00.000Z');
+
+    const response = await request(ctx.app)
+      .put(`/api/events/${event.id}`)
+      .set(...bearer(admin.token))
+      .send({ name: 'New name', price: 25.5, venue: 'Open Air Theatre' });
+
+    expect(response.status).toBe(200);
+    expect(response.body.event).toMatchObject({
+      id: event.id,
+      code: event.code,
+      name: 'New name',
+      venue: 'Open Air Theatre',
+      price: 25.5,
+      seatsAvailable: event.seatsAvailable,
+      createdAt: event.createdAt,
+      updatedAt: '2030-01-02T00:00:00.000Z',
+    });
+  });
+
+  it('rejects changing the code to one another event already uses with 409', async () => {
+    await createEvent(ctx, admin.token, { code: 'TAKEN-1' });
+    const event = await createEvent(ctx, admin.token, { code: 'MINE-1' });
+
+    const response = await request(ctx.app)
+      .put(`/api/events/${event.id}`)
+      .set(...bearer(admin.token))
+      .send({ code: 'taken-1' });
+
+    expect(response.status).toBe(409);
+    expect(response.body.error.code).toBe('EVENT_CODE_TAKEN');
+  });
+
+  it('allows an event to keep its own code', async () => {
+    const event = await createEvent(ctx, admin.token, { code: 'MINE-2' });
+
+    const response = await request(ctx.app)
+      .put(`/api/events/${event.id}`)
+      .set(...bearer(admin.token))
+      .send({ code: 'mine-2', name: 'Renamed' });
+
+    expect(response.status).toBe(200);
+    expect(response.body.event.code).toBe('MINE-2');
+  });
+
+  it('rejects regular users with 403', async () => {
+    const event = await createEvent(ctx, admin.token);
+    const user = await registerUser(ctx);
+
+    const response = await request(ctx.app)
+      .put(`/api/events/${event.id}`)
+      .set(...bearer(user.token))
+      .send({ name: 'Hacked' });
+
+    expect(response.status).toBe(403);
+  });
+
+  it('returns 404 for an event that does not exist', async () => {
+    const response = await request(ctx.app)
+      .put('/api/events/9999')
+      .set(...bearer(admin.token))
+      .send({ name: 'Ghost' });
+
+    expect(response.status).toBe(404);
+    expect(response.body.error.code).toBe('EVENT_NOT_FOUND');
+  });
+
+  it('returns 400 for an id that is not a positive whole number', async () => {
+    const response = await request(ctx.app)
+      .put('/api/events/abc')
+      .set(...bearer(admin.token))
+      .send({ name: 'Whatever' });
+
+    expect(response.status).toBe(400);
+  });
+
+  it.each([
+    ['the body is empty', {}],
+    ['seats are changed directly (use add-seats instead)', { seatsAvailable: 500 }],
+    ['the start time moves into the past', { startsAt: '2029-06-01T10:00:00.000Z' }],
+    ['the category is unknown', { category: 'unknown' }],
+    ['the price is negative', { price: -10 }],
+  ])('rejects the update with 400 when %s', async (_case, body) => {
+    const event = await createEvent(ctx, admin.token);
+
+    const response = await request(ctx.app)
+      .put(`/api/events/${event.id}`)
+      .set(...bearer(admin.token))
+      .send(body);
+
+    expect(response.status).toBe(400);
+  });
+});
+
+describe('DELETE /api/events/:id', () => {
+  let ctx: TestContext;
+  let admin: AuthenticatedUser;
+
+  beforeEach(async () => {
+    ctx = createTestContext();
+    admin = await createAdmin(ctx);
+  });
+
+  it('lets an admin delete an event so it no longer appears in the list', async () => {
+    const event = await createEvent(ctx, admin.token);
+
+    const response = await request(ctx.app).delete(`/api/events/${event.id}`).set(...bearer(admin.token));
+    const list = await request(ctx.app).get('/api/events').set(...bearer(admin.token));
+
+    expect(response.status).toBe(204);
+    expect(list.body.events).toEqual([]);
+  });
+
+  it('rejects regular users with 403 and keeps the event', async () => {
+    const event = await createEvent(ctx, admin.token);
+    const user = await registerUser(ctx);
+
+    const response = await request(ctx.app).delete(`/api/events/${event.id}`).set(...bearer(user.token));
+    const list = await request(ctx.app).get('/api/events').set(...bearer(admin.token));
+
+    expect(response.status).toBe(403);
+    expect(list.body.events).toHaveLength(1);
+  });
+
+  it('returns 404 for an event that does not exist', async () => {
+    const response = await request(ctx.app).delete('/api/events/9999').set(...bearer(admin.token));
+
+    expect(response.status).toBe(404);
+    expect(response.body.error.code).toBe('EVENT_NOT_FOUND');
+  });
+});
