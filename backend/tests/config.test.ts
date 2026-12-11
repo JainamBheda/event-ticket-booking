@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest';
+import { loadConfig } from '../src/config';
+
+describe('loadConfig', () => {
+  it('uses sensible development defaults', () => {
+    const config = loadConfig({});
+
+    expect(config).toMatchObject({
+      port: 4000,
+      databasePath: './data/event-booking.db',
+      jwtExpiresIn: '1d',
+      bcryptRounds: 10,
+      corsOrigin: '*',
+    });
+    expect(config.jwtSecret.length).toBeGreaterThan(0);
+  });
+
+  it('reads values from the environment', () => {
+    const config = loadConfig({
+      PORT: '8080',
+      DATABASE_PATH: '/var/data/app.db',
+      JWT_SECRET: 'super-secret',
+      JWT_EXPIRES_IN: '2h',
+      CORS_ORIGIN: 'https://a.example.com, https://b.example.com',
+    });
+
+    expect(config).toMatchObject({
+      port: 8080,
+      databasePath: '/var/data/app.db',
+      jwtSecret: 'super-secret',
+      jwtExpiresIn: '2h',
+      corsOrigin: ['https://a.example.com', 'https://b.example.com'],
+    });
+  });
+
+  it('refuses to start in production without a JWT secret', () => {
+    expect(() => loadConfig({ NODE_ENV: 'production' })).toThrow(/JWT_SECRET/);
+  });
+
+  it('rejects a port that is not a number', () => {
+    expect(() => loadConfig({ PORT: 'eighty' })).toThrow(/PORT/);
+  });
+});
