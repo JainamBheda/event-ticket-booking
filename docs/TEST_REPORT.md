@@ -4,7 +4,7 @@ Generated on 2026-12-11 with Vitest (v8 coverage). Every test passes.
 
 | Suite | Tests | Statements | Branches | Functions | Lines |
 |---|---|---|---|---|---|
-| Backend (API) | 156 passed (156) | 97.2% | 88.69% | 98.86% | 99% |
+| Backend (API) | 172 passed (172) | 97.3% | 90.24% | 98.89% | 99.04% |
 | Frontend (SPA) | 81 passed (81) | 91.02% | 85.48% | 89.73% | 93.7% |
 
 To reproduce:
@@ -22,12 +22,12 @@ Command: `cd backend && npx vitest run --coverage --reporter=verbose`
 
 | Result | |
 |---|---|
-| Test files | 11 passed (11) |
-| Tests | 156 passed (156) |
-| Statements coverage | 97.2% ( 522/537 ) |
-| Branches coverage | 88.69% ( 204/230 ) |
-| Functions coverage | 98.86% ( 174/176 ) |
-| Lines coverage | 99% ( 496/501 ) |
+| Test files | 12 passed (12) |
+| Tests | 172 passed (172) |
+| Statements coverage | 97.3% ( 542/557 ) |
+| Branches coverage | 90.24% ( 222/246 ) |
+| Functions coverage | 98.89% ( 179/181 ) |
+| Lines coverage | 99.04% ( 516/521 ) |
 
 ### Test cases
 
@@ -45,23 +45,13 @@ Command: `cd backend && npx vitest run --coverage --reporter=verbose`
 </details>
 
 <details>
-<summary><code>tests/config.test.ts</code> (4)</summary>
+<summary><code>tests/config.test.ts</code> (5)</summary>
 
 - ✅ loadConfig › uses sensible development defaults
 - ✅ loadConfig › reads values from the environment
+- ✅ loadConfig › serves the built frontend only when STATIC_DIR is set
 - ✅ loadConfig › refuses to start in production without a JWT secret
 - ✅ loadConfig › rejects a port that is not a number
-
-</details>
-
-<details>
-<summary><code>tests/unit/safetyNets.test.ts</code> (5)</summary>
-
-- ✅ isUniqueConstraintError › recognises a real SQLite UNIQUE violation
-- ✅ isUniqueConstraintError › ignores other errors and non-errors
-- ✅ errorHandler › hides unexpected errors behind a generic 500
-- ✅ BookingService with test doubles › reports insufficient seats if another booking took them between the check and the update
-- ✅ BookingService with test doubles › refuses a second cancellation that lost a race to the first
 
 </details>
 
@@ -71,6 +61,86 @@ Command: `cd backend && npx vitest run --coverage --reporter=verbose`
 - ✅ application shell › reports health on GET /api/health
 - ✅ application shell › returns a JSON 404 error for unknown routes
 - ✅ application shell › returns a JSON 400 error when the request body is malformed JSON
+
+</details>
+
+<details>
+<summary><code>tests/frontend.test.ts</code> (15)</summary>
+
+- ✅ serving the built frontend next to the API (single-service deployment) › serves the app shell at the site root
+- ✅ serving the built frontend next to the API (single-service deployment) › makes browsers revalidate the app shell, so a new deploy is picked up
+- ✅ serving the built frontend next to the API (single-service deployment) › serves built files, caching fingerprinted assets for a year
+- ✅ serving the built frontend next to the API (single-service deployment) › serves public files such as the favicon
+- ✅ serving the built frontend next to the API (single-service deployment) › answers the client-side route /events with the app shell, so refreshing or sharing a link works
+- ✅ serving the built frontend next to the API (single-service deployment) › answers the client-side route /my-bookings with the app shell, so refreshing or sharing a link works
+- ✅ serving the built frontend next to the API (single-service deployment) › answers the client-side route /wallet with the app shell, so refreshing or sharing a link works
+- ✅ serving the built frontend next to the API (single-service deployment) › answers the client-side route /admin with the app shell, so refreshing or sharing a link works
+- ✅ serving the built frontend next to the API (single-service deployment) › answers the client-side route /login?next=%2Fwallet with the app shell, so refreshing or sharing a link works
+- ✅ serving the built frontend next to the API (single-service deployment) › still serves the API
+- ✅ serving the built frontend next to the API (single-service deployment) › keeps JSON 404 errors for unknown API routes
+- ✅ serving the built frontend next to the API (single-service deployment) › answers a missing file with 404 instead of the app shell
+- ✅ serving the built frontend next to the API (single-service deployment) › only falls back to the app shell for page requests, not other methods
+- ✅ serving the built frontend next to the API (single-service deployment) › refuses to start when the folder has no index.html (frontend not built)
+- ✅ without a frontend folder (API only, the default) › answers non-API paths with a JSON 404
+
+</details>
+
+<details>
+<summary><code>tests/bookings.test.ts</code> (36)</summary>
+
+- ✅ POST /api/events/:id/book › requires authentication
+- ✅ POST /api/events/:id/book › books tickets, stores the booking and reduces the seats available
+- ✅ POST /api/events/:id/book › calculates the total price exactly, without floating-point drift
+- ✅ POST /api/events/:id/book › rejects zero tickets with 400 and leaves the seats unchanged
+- ✅ POST /api/events/:id/book › rejects a negative number with 400 and leaves the seats unchanged
+- ✅ POST /api/events/:id/book › rejects a fraction with 400 and leaves the seats unchanged
+- ✅ POST /api/events/:id/book › rejects a numeric string with 400 and leaves the seats unchanged
+- ✅ POST /api/events/:id/book › rejects null with 400 and leaves the seats unchanged
+- ✅ POST /api/events/:id/book › rejects nothing with 400 and leaves the seats unchanged
+- ✅ POST /api/events/:id/book › rejects more tickets than the seats available with 409 and changes nothing
+- ✅ POST /api/events/:id/book › allows booking every remaining seat, after which the event is sold out
+- ✅ POST /api/events/:id/book › rejects booking an event that has already started with 409
+- ✅ POST /api/events/:id/book › returns 404 for an event that does not exist
+- ✅ POST /api/events/:id/add-seats › lets an admin add seats to an event
+- ✅ POST /api/events/:id/add-seats › can re-open a sold-out event
+- ✅ POST /api/events/:id/add-seats › rejects regular users with 403
+- ✅ POST /api/events/:id/add-seats › rejects zero with 400 and leaves the seats unchanged
+- ✅ POST /api/events/:id/add-seats › rejects a negative number with 400 and leaves the seats unchanged
+- ✅ POST /api/events/:id/add-seats › rejects a fraction with 400 and leaves the seats unchanged
+- ✅ POST /api/events/:id/add-seats › rejects text with 400 and leaves the seats unchanged
+- ✅ POST /api/events/:id/add-seats › rejects nothing with 400 and leaves the seats unchanged
+- ✅ POST /api/events/:id/add-seats › returns 404 for an event that does not exist
+- ✅ GET /api/bookings/me › requires authentication
+- ✅ GET /api/bookings/me › returns an empty list for a user without bookings
+- ✅ GET /api/bookings/me › returns only the caller's bookings, newest first, with their events
+- ✅ GET /api/bookings/me › keeps the price paid even if the event price changes later
+- ✅ GET /api/bookings/me › marks bookings for events that have started as no longer cancellable
+- ✅ POST /api/bookings/:id/cancel › lets the owner cancel, marking the booking cancelled and returning the seats
+- ✅ POST /api/bookings/:id/cancel › keeps the cancelled booking in the history
+- ✅ POST /api/bookings/:id/cancel › rejects another user with 403 and changes nothing
+- ✅ POST /api/bookings/:id/cancel › does not let even an admin cancel someone else's booking
+- ✅ POST /api/bookings/:id/cancel › rejects cancelling the same booking twice with 409 and returns the seats only once
+- ✅ POST /api/bookings/:id/cancel › rejects cancelling once the event has started with 409 and keeps the seats taken
+- ✅ POST /api/bookings/:id/cancel › returns 404 for a booking that does not exist
+- ✅ POST /api/bookings/:id/cancel › returns 400 for an id that is not a positive whole number
+- ✅ POST /api/bookings/:id/cancel › requires authentication
+
+</details>
+
+<details>
+<summary><code>tests/wallet.test.ts</code> (11)</summary>
+
+- ✅ wallet › requires authentication
+- ✅ wallet › starts empty for a new user
+- ✅ wallet › adds demo money and records the top-up
+- ✅ wallet › accumulates top-ups and lists the history newest first
+- ✅ wallet › keeps each user's wallet private
+- ✅ wallet › rejects zero with 400 and leaves the balance unchanged
+- ✅ wallet › rejects a negative amount with 400 and leaves the balance unchanged
+- ✅ wallet › rejects more than two decimals with 400 and leaves the balance unchanged
+- ✅ wallet › rejects a string with 400 and leaves the balance unchanged
+- ✅ wallet › rejects more than the ₹1,00,000 top-up limit with 400 and leaves the balance unchanged
+- ✅ wallet › rejects nothing with 400 and leaves the balance unchanged
 
 </details>
 
@@ -99,16 +169,6 @@ Command: `cd backend && npx vitest run --coverage --reporter=verbose`
 - ✅ GET /api/auth/me (token authentication) › rejects a token signed with a different secret with 401
 - ✅ GET /api/auth/me (token authentication) › rejects an expired token with 401
 - ✅ GET /api/auth/me (token authentication) › rejects a valid token whose user no longer exists with 401
-
-</details>
-
-<details>
-<summary><code>tests/seed.test.ts</code> (4)</summary>
-
-- ✅ seedDatabase › creates an admin account that can log in
-- ✅ seedDatabase › adds demo events in the future
-- ✅ seedDatabase › is safe to run more than once
-- ✅ seedDatabase › promotes an existing account with the admin email to admin
 
 </details>
 
@@ -171,61 +231,23 @@ Command: `cd backend && npx vitest run --coverage --reporter=verbose`
 </details>
 
 <details>
-<summary><code>tests/wallet.test.ts</code> (11)</summary>
+<summary><code>tests/unit/safetyNets.test.ts</code> (5)</summary>
 
-- ✅ wallet › requires authentication
-- ✅ wallet › starts empty for a new user
-- ✅ wallet › adds demo money and records the top-up
-- ✅ wallet › accumulates top-ups and lists the history newest first
-- ✅ wallet › keeps each user's wallet private
-- ✅ wallet › rejects zero with 400 and leaves the balance unchanged
-- ✅ wallet › rejects a negative amount with 400 and leaves the balance unchanged
-- ✅ wallet › rejects more than two decimals with 400 and leaves the balance unchanged
-- ✅ wallet › rejects a string with 400 and leaves the balance unchanged
-- ✅ wallet › rejects more than the ₹1,00,000 top-up limit with 400 and leaves the balance unchanged
-- ✅ wallet › rejects nothing with 400 and leaves the balance unchanged
+- ✅ isUniqueConstraintError › recognises a real SQLite UNIQUE violation
+- ✅ isUniqueConstraintError › ignores other errors and non-errors
+- ✅ errorHandler › hides unexpected errors behind a generic 500
+- ✅ BookingService with test doubles › reports insufficient seats if another booking took them between the check and the update
+- ✅ BookingService with test doubles › refuses a second cancellation that lost a race to the first
 
 </details>
 
 <details>
-<summary><code>tests/bookings.test.ts</code> (36)</summary>
+<summary><code>tests/seed.test.ts</code> (4)</summary>
 
-- ✅ POST /api/events/:id/book › requires authentication
-- ✅ POST /api/events/:id/book › books tickets, stores the booking and reduces the seats available
-- ✅ POST /api/events/:id/book › calculates the total price exactly, without floating-point drift
-- ✅ POST /api/events/:id/book › rejects zero tickets with 400 and leaves the seats unchanged
-- ✅ POST /api/events/:id/book › rejects a negative number with 400 and leaves the seats unchanged
-- ✅ POST /api/events/:id/book › rejects a fraction with 400 and leaves the seats unchanged
-- ✅ POST /api/events/:id/book › rejects a numeric string with 400 and leaves the seats unchanged
-- ✅ POST /api/events/:id/book › rejects null with 400 and leaves the seats unchanged
-- ✅ POST /api/events/:id/book › rejects nothing with 400 and leaves the seats unchanged
-- ✅ POST /api/events/:id/book › rejects more tickets than the seats available with 409 and changes nothing
-- ✅ POST /api/events/:id/book › allows booking every remaining seat, after which the event is sold out
-- ✅ POST /api/events/:id/book › rejects booking an event that has already started with 409
-- ✅ POST /api/events/:id/book › returns 404 for an event that does not exist
-- ✅ POST /api/events/:id/add-seats › lets an admin add seats to an event
-- ✅ POST /api/events/:id/add-seats › can re-open a sold-out event
-- ✅ POST /api/events/:id/add-seats › rejects regular users with 403
-- ✅ POST /api/events/:id/add-seats › rejects zero with 400 and leaves the seats unchanged
-- ✅ POST /api/events/:id/add-seats › rejects a negative number with 400 and leaves the seats unchanged
-- ✅ POST /api/events/:id/add-seats › rejects a fraction with 400 and leaves the seats unchanged
-- ✅ POST /api/events/:id/add-seats › rejects text with 400 and leaves the seats unchanged
-- ✅ POST /api/events/:id/add-seats › rejects nothing with 400 and leaves the seats unchanged
-- ✅ POST /api/events/:id/add-seats › returns 404 for an event that does not exist
-- ✅ GET /api/bookings/me › requires authentication
-- ✅ GET /api/bookings/me › returns an empty list for a user without bookings
-- ✅ GET /api/bookings/me › returns only the caller's bookings, newest first, with their events
-- ✅ GET /api/bookings/me › keeps the price paid even if the event price changes later
-- ✅ GET /api/bookings/me › marks bookings for events that have started as no longer cancellable
-- ✅ POST /api/bookings/:id/cancel › lets the owner cancel, marking the booking cancelled and returning the seats
-- ✅ POST /api/bookings/:id/cancel › keeps the cancelled booking in the history
-- ✅ POST /api/bookings/:id/cancel › rejects another user with 403 and changes nothing
-- ✅ POST /api/bookings/:id/cancel › does not let even an admin cancel someone else's booking
-- ✅ POST /api/bookings/:id/cancel › rejects cancelling the same booking twice with 409 and returns the seats only once
-- ✅ POST /api/bookings/:id/cancel › rejects cancelling once the event has started with 409 and keeps the seats taken
-- ✅ POST /api/bookings/:id/cancel › returns 404 for a booking that does not exist
-- ✅ POST /api/bookings/:id/cancel › returns 400 for an id that is not a positive whole number
-- ✅ POST /api/bookings/:id/cancel › requires authentication
+- ✅ seedDatabase › creates an admin account that can log in
+- ✅ seedDatabase › adds demo events in the future
+- ✅ seedDatabase › is safe to run more than once
+- ✅ seedDatabase › promotes an existing account with the admin email to admin
 
 </details>
 
@@ -259,13 +281,13 @@ Command: `cd backend && npx vitest run --coverage --reporter=verbose`
 -------------------|---------|----------|---------|---------|-------------------
 File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s 
 -------------------|---------|----------|---------|---------|-------------------
-All files          |    97.2 |    88.69 |   98.86 |      99 |                   
- src               |   98.11 |    92.85 |   92.85 |   98.07 |                   
-  app.ts           |     100 |     62.5 |     100 |     100 | 42-56             
+All files          |    97.3 |    90.24 |   98.89 |   99.04 |                   
+ src               |   98.18 |    97.82 |   92.85 |   98.14 |                   
+  app.ts           |     100 |       90 |     100 |     100 | 59                
   clock.ts         |      50 |      100 |       0 |      50 | 10                
  src/auth          |   88.23 |    66.66 |     100 |     100 |                   
   tokenService.ts  |   85.71 |    66.66 |     100 |     100 | 41-44             
- src/http          |   85.71 |       50 |     100 |     100 |                   
+ src/http          |      96 |    92.85 |     100 |     100 |                   
   ...estContext.ts |   66.66 |       50 |     100 |     100 | 17                
  src/http/routes   |     100 |       50 |     100 |     100 |                   
   authRoutes.ts    |     100 |       50 |     100 |     100 | 12-18             
@@ -299,6 +321,18 @@ Command: `cd frontend && npx vitest run --coverage --reporter=verbose`
 ### Test cases
 
 <details>
+<summary><code>src/api/client.test.ts</code> (6)</summary>
+
+- ✅ apiRequest › sends JSON and the stored bearer token, and returns the parsed body
+- ✅ apiRequest › adds non-empty query parameters to the URL
+- ✅ apiRequest › throws an ApiError carrying the server message and code
+- ✅ apiRequest › returns undefined for 204 No Content
+- ✅ apiRequest › reports a friendly error when the server cannot be reached
+- ✅ apiRequest › notifies the app when a logged-in request is rejected as unauthorised
+
+</details>
+
+<details>
 <summary><code>src/api/endpoints.test.ts</code> (5)</summary>
 
 - ✅ API endpoints › auth endpoints post credentials and unwrap the profile
@@ -318,18 +352,6 @@ Command: `cd frontend && npx vitest run --coverage --reporter=verbose`
 - ✅ datetime-local conversion › round-trips between an ISO timestamp and a datetime-local input value
 - ✅ formatMoney › always shows an amount, including zero
 - ✅ formatMoney › can show the sign of a ledger entry
-
-</details>
-
-<details>
-<summary><code>src/api/client.test.ts</code> (6)</summary>
-
-- ✅ apiRequest › sends JSON and the stored bearer token, and returns the parsed body
-- ✅ apiRequest › adds non-empty query parameters to the URL
-- ✅ apiRequest › throws an ApiError carrying the server message and code
-- ✅ apiRequest › returns undefined for 204 No Content
-- ✅ apiRequest › reports a friendly error when the server cannot be reached
-- ✅ apiRequest › notifies the app when a logged-in request is rejected as unauthorised
 
 </details>
 
@@ -359,6 +381,41 @@ Command: `cd frontend && npx vitest run --coverage --reporter=verbose`
 </details>
 
 <details>
+<summary><code>src/pages/AuthPages.test.tsx</code> (6)</summary>
+
+- ✅ route protection › sends visitors who are not logged in to the login page
+- ✅ login page › logs the user in, stores the token and leaves the login page
+- ✅ login page › shows the error from the server when login fails
+- ✅ register page › checks the password length before calling the API
+- ✅ register page › creates the account and logs the user in
+- ✅ logging out › clears the session and returns to the login page
+
+</details>
+
+<details>
+<summary><code>src/pages/MyBookingsPage.test.tsx</code> (6)</summary>
+
+- ✅ MyBookingsPage › lists the user's bookings with tickets, total and status
+- ✅ MyBookingsPage › offers Cancel only on bookings that can still be cancelled
+- ✅ MyBookingsPage › cancels a booking after confirmation and refreshes the list
+- ✅ MyBookingsPage › does not promise a refund when nothing was paid
+- ✅ MyBookingsPage › keeps the booking when the user backs out of the confirmation
+- ✅ MyBookingsPage › invites the user to browse events when they have no bookings
+
+</details>
+
+<details>
+<summary><code>src/pages/PlatformWalletPage.test.tsx</code> (5)</summary>
+
+- ✅ Wallet page for admins (platform wallet) › shows the money customers paid, the refunds and the net balance
+- ✅ Wallet page for admins (platform wallet) › says when no payments have come in yet
+- ✅ Wallet page for admins (platform wallet) › does not offer admins a personal wallet to top up
+- ✅ Wallet page for admins (platform wallet) › shows the platform balance in the header and opens it from the Wallet link
+- ✅ Wallet page for admins (platform wallet) › reloads the figures every time it is opened
+
+</details>
+
+<details>
 <summary><code>src/pages/WalletPage.test.tsx</code> (11)</summary>
 
 - ✅ WalletPage › shows the balance, says the money is for demo only, and lists the history
@@ -372,18 +429,6 @@ Command: `cd frontend && npx vitest run --coverage --reporter=verbose`
 - ✅ WalletPage › rejects a custom amount of 10.555 without calling the API
 - ✅ WalletPage › shows the server error if adding money fails
 - ✅ WalletPage › is reachable from the balance shown in the header
-
-</details>
-
-<details>
-<summary><code>src/pages/AuthPages.test.tsx</code> (6)</summary>
-
-- ✅ route protection › sends visitors who are not logged in to the login page
-- ✅ login page › logs the user in, stores the token and leaves the login page
-- ✅ login page › shows the error from the server when login fails
-- ✅ register page › checks the password length before calling the API
-- ✅ register page › creates the account and logs the user in
-- ✅ logging out › clears the session and returns to the login page
 
 </details>
 
@@ -414,29 +459,6 @@ Command: `cd frontend && npx vitest run --coverage --reporter=verbose`
 - ✅ EventsPage › books tickets and refreshes the list
 - ✅ EventsPage › refreshes the wallet balance after paying for a booking
 - ✅ EventsPage › asks the user to add money when the wallet cannot cover the tickets
-
-</details>
-
-<details>
-<summary><code>src/pages/MyBookingsPage.test.tsx</code> (6)</summary>
-
-- ✅ MyBookingsPage › lists the user's bookings with tickets, total and status
-- ✅ MyBookingsPage › offers Cancel only on bookings that can still be cancelled
-- ✅ MyBookingsPage › cancels a booking after confirmation and refreshes the list
-- ✅ MyBookingsPage › does not promise a refund when nothing was paid
-- ✅ MyBookingsPage › keeps the booking when the user backs out of the confirmation
-- ✅ MyBookingsPage › invites the user to browse events when they have no bookings
-
-</details>
-
-<details>
-<summary><code>src/pages/PlatformWalletPage.test.tsx</code> (5)</summary>
-
-- ✅ Wallet page for admins (platform wallet) › shows the money customers paid, the refunds and the net balance
-- ✅ Wallet page for admins (platform wallet) › says when no payments have come in yet
-- ✅ Wallet page for admins (platform wallet) › does not offer admins a personal wallet to top up
-- ✅ Wallet page for admins (platform wallet) › shows the platform balance in the header and opens it from the Wallet link
-- ✅ Wallet page for admins (platform wallet) › reloads the figures every time it is opened
 
 </details>
 
@@ -478,7 +500,7 @@ All files          |   91.02 |    85.48 |   89.73 |    93.7 |
   format.ts        |      90 |    83.33 |   88.88 |   88.23 | 68-69             
  src/pages         |   90.38 |    81.18 |   88.05 |   91.53 |                   
   AdminPage.tsx    |   88.63 |    94.11 |      84 |   86.84 | ...63,170,179,188 
-  EventsPage.tsx   |   85.71 |       75 |      80 |   88.23 | 45,90-91,134      
+  EventsPage.tsx   |   85.71 |       75 |      80 |   88.23 | 45,97-98,141      
   LoginPage.tsx    |     100 |    66.66 |     100 |     100 | 23                
   ...kingsPage.tsx |   93.54 |    82.35 |     100 |   96.42 | 26                
   NotFoundPage.tsx |       0 |      100 |       0 |       0 | 4                 

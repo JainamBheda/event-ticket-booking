@@ -10,13 +10,14 @@ TicketNest is a full-stack event ticket booking application built for the **Incu
 
 The backend is a REST API (Node.js, TypeScript, Express) backed by a real **SQLite** database file and secured with
 **JWT** authentication. The frontend is a responsive **React + Tailwind CSS** single-page application. Every business
-rule in the brief is covered by automated tests: **237 tests in total, all passing**.
+rule in the brief is covered by automated tests: **253 tests in total, all passing**, and run by GitHub Actions on every push.
 
 | | |
 |---|---|
 | **Backend** | Node.js, TypeScript, Express 5, SQLite (Node's built-in `node:sqlite`), JWT, zod, bcrypt |
 | **Frontend** | React 19, TypeScript, Tailwind CSS v4, React Router, Vite |
-| **Tests** | Vitest, Supertest, React Testing Library: 156 backend + 81 frontend tests |
+| **Tests** | Vitest, Supertest, React Testing Library: 172 backend + 81 frontend tests |
+| **CI/CD** | GitHub Actions on every push; Render deploys `main` after the checks pass ([details](#deployment-and-cicd)) |
 | **Test report** | [docs/TEST_REPORT.md](docs/TEST_REPORT.md) |
 | **AI chat history** | [prompts/](prompts/) |
 | **Repository** | https://github.com/JainamBheda/event-ticket-booking |
@@ -28,11 +29,12 @@ rule in the brief is covered by automated tests: **237 tests in total, all passi
 3. [Requirements checklist](#requirements-checklist)
 4. [Run it locally](#run-it-locally)
 5. [Running the tests and test report](#running-the-tests-and-test-report)
-6. [API reference](#api-reference)
-7. [Business rules](#business-rules)
-8. [Architecture and design decisions](#architecture-and-design-decisions)
-9. [Development process (TDD and commits)](#development-process-tdd-and-commits)
-10. [My AI Usage](#my-ai-usage)
+6. [Deployment and CI/CD](#deployment-and-cicd)
+7. [API reference](#api-reference)
+8. [Business rules](#business-rules)
+9. [Architecture and design decisions](#architecture-and-design-decisions)
+10. [Development process (TDD and commits)](#development-process-tdd-and-commits)
+11. [My AI Usage](#my-ai-usage)
 
 ---
 
@@ -112,6 +114,7 @@ language.
 | README with explanation, local setup, screenshots, "My AI Usage" | This file |
 | Test report | [docs/TEST_REPORT.md](docs/TEST_REPORT.md) |
 | AI chat history | [prompts/](prompts/) |
+| *(Optional)* CI/CD pipeline and live deployment | [Deployment and CI/CD](#deployment-and-cicd) |
 
 ## Run it locally
 
@@ -156,6 +159,7 @@ Environment variables (`backend/.env`):
 | `JWT_SECRET` | development-only value | Secret used to sign tokens - **required** when `NODE_ENV=production` |
 | `JWT_EXPIRES_IN` | `1d` | Token lifetime |
 | `CORS_ORIGIN` | `*` | Allowed browser origin(s), comma-separated |
+| `STATIC_DIR` | not set | Built frontend to serve from the API server too (e.g. `../frontend/dist`), so one server hosts the app and the API |
 | `ADMIN_NAME` / `ADMIN_EMAIL` / `ADMIN_PASSWORD` | see `.env.example` | Admin account created by `npm run seed` |
 
 The database schema is versioned (`PRAGMA user_version`), so a database file created by an older version of the app
@@ -183,19 +187,21 @@ configuration is needed.
 2. **As the admin:** log out and log in with `admin@example.com` / `Admin@12345`. On **Admin**, create, edit or delete
    events and add seats. **Wallet** shows the platform wallet with the customer's payment.
 
-### Production build
+### Production build (one server for the app and the API)
 
 ```bash
-cd backend  && npm run build && npm start                                    # compiles to dist/ and runs dist/server.js
-cd frontend && VITE_API_URL=https://your-api.example.com npm run build      # static files in frontend/dist/
+cd frontend && npm run build              # static files in frontend/dist/
+cd ../backend && npm run build            # compiles the API to backend/dist/
 ```
 
-`VITE_API_URL` is only needed when the API is served from a different origin than the frontend.
+Add `STATIC_DIR=../frontend/dist` to `backend/.env`, then run `npm start` in `backend/`: the app and the API are both
+served on http://localhost:4000, and refreshing any page works. This is exactly how the live demo runs. To host the
+frontend somewhere else instead, build it with `VITE_API_URL=https://your-api.example.com` and leave `STATIC_DIR` unset.
 
 ## Running the tests and test report
 
 ```bash
-cd backend  && npm test          # 156 tests: API endpoints, business rules, payments, database, config, seed
+cd backend  && npm test          # 172 tests: API endpoints, business rules, payments, database, config, seed, hosting
 cd frontend && npm test          # 81 tests: components, pages, API client, formatting helpers
 
 npm run test:coverage            # in either folder: coverage table in the terminal + HTML report in coverage/
@@ -204,7 +210,7 @@ npm run typecheck                # strict TypeScript check
 
 | Suite | Tests | Statements | Branches | Functions | Lines |
 |---|---|---|---|---|---|
-| Backend | 156 passing | 97.2% | 88.7% | 98.9% | 99.0% |
+| Backend | 172 passing | 97.3% | 90.2% | 98.9% | 99.0% |
 | Frontend | 81 passing | 91.0% | 85.5% | 89.7% | 93.7% |
 
 **Full test report: [docs/TEST_REPORT.md](docs/TEST_REPORT.md)** - every test case by file and coverage per file,
@@ -215,6 +221,45 @@ generated from the Vitest output.
   to prove race-condition safety nets (e.g. two people booking the last seats at the same moment).
 - **Frontend** tests render the whole app (routing, auth and wallet context) with a mocked API and drive it the way a
   user would (React Testing Library + user-event).
+- The same checks run automatically on every push: see [Deployment and CI/CD](#deployment-and-cicd).
+
+## Deployment and CI/CD
+
+```
+git push ──► GitHub Actions CI ──── all checks green ───► Render ──────────────► live
+             type-check, 253 tests                        build frontend + API    after /api/health
+             with coverage, builds                        start: demo data +      answers 200
+             (Node 24 and 26)                             server
+```
+
+**Continuous integration** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)). Every push and pull request
+runs the backend and the frontend jobs on Node 24 and Node 26:
+- install exactly what the lockfile says (`npm ci`);
+- type-check;
+- run all tests with coverage (the coverage reports are kept as downloadable artifacts);
+- build.
+
+The badge at the top of this page shows the latest result; every run is listed in the repository's **Actions** tab.
+
+**Continuous deployment** ([`render.yaml`](render.yaml), a Render Blueprint). The live demo is a single free web
+service on [Render](https://render.com): the Express server serves both the API and the built React app, so there is
+one URL, no CORS set-up and one deploy.
+- Render redeploys `main` automatically, **only after the CI checks pass** (`autoDeployTrigger: checksPass`), and
+  switches traffic to the new version only once `/api/health` answers.
+- **Build:** `npm ci` and `npm run build` for the frontend, then for the backend.
+- **Start:** `npm run start:demo` loads the demo data (admin account and demo events), then starts the server with
+  `NODE_ENV=production`, a `JWT_SECRET` generated by Render and `STATIC_DIR=../frontend/dist`.
+
+**About the free plan** (from Render's documentation):
+- The service **sleeps after 15 minutes without visitors**; the next visit wakes it up, which takes about a minute.
+- Its disk is temporary: the SQLite file is recreated on every restart, redeploy or wake-up. **The demo then resets
+  to fresh demo data**, and accounts registered on it are removed. Keeping data needs a paid plan with a persistent
+  disk, with `DATABASE_PATH` pointing at it.
+- Admin login on the demo: `admin@example.com` / `Admin@12345`. It is published on purpose so reviewers can try the
+  admin side; the data resets anyway.
+
+**Deploy your own copy:** sign in to Render with GitHub, choose **New → Blueprint**, select the repository and click
+**Apply**. Render reads `render.yaml` and sets everything up.
 
 ## API reference
 
@@ -294,7 +339,8 @@ backend/src
 ├── repositories/           SQL only: user, event, booking and wallet repositories
 ├── db/                     versioned schema migrations, connection, transactions, seed
 ├── auth/                   password hashing (bcrypt) and JWT token service
-└── http/                   routes, zod request schemas, middleware (authenticate, requireAdmin, errors), presenters
+└── http/                   routes, zod request schemas, middleware (authenticate, requireAdmin, errors), presenters,
+                            serving the built frontend (one-server deployment)
 
 frontend/src
 ├── api/                    typed fetch client + endpoint modules
@@ -352,9 +398,10 @@ Slices, in order: health check and error format → database → registration �
 create/list events → update/delete → search → booking and add-seats → my bookings and cancellation → config and
 seed → frontend helpers and API client → auth pages → events dashboard → my bookings → admin panel →
 *(extra)* demo wallet and schema migrations → paying for bookings, refunds and admin revenue → wallet UI and platform
-wallet → role-based navigation. The two visual redesigns were style-only commits with the full test suite kept green.
+wallet → role-based navigation → serving the frontend from the API server (for deployment). The two visual redesigns
+were style-only commits with the full test suite kept green.
 
-Commit messages follow Conventional Commits (`test`, `feat`, `refactor`, `style`, `docs`, `chore`) and explain *why*,
+Commit messages follow Conventional Commits (`test`, `feat`, `refactor`, `style`, `docs`, `chore`, `ci`) and explain *why*,
 not only *what*. Every AI-assisted commit ends with the co-author trailer required by the brief:
 
 ```
@@ -391,6 +438,12 @@ Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
   3. **visual design**: I asked for a colour scheme following a "two colours do 90%, one accent does 10%" rule. The
      first version (navy, cream and coral) felt too basic, so I asked for black and white with lime green, and the AI
      reworked it with a bolder, startup-style look.
+- **CI/CD and deployment.** I asked what would make the submission stand out, and the AI suggested GitHub Actions
+  CI, then a live demo on Render as one service, with automatic deploys after the checks pass. It checked Render's
+  current documentation before writing the configuration, instead of relying on memory: the free-plan limits, the
+  Node version setting and the "deploy only when checks pass" option. It explained the trade-offs, such as the demo
+  data resetting on the free plan. Serving the frontend from the API server was built test-first like everything else.
+  I created the Render account and connected the repository myself.
 - **Boilerplate and configuration:** project setup, TypeScript/Vitest/Vite configuration, Tailwind design tokens, an
   inline icon set and fictional demo data for the seed script.
 - **Debugging:** it checked the real exports of the React Router version installed before relying on them, fixed a
