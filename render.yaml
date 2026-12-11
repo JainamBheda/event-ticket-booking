@@ -1,0 +1,35 @@
+# Render Blueprint: the live demo as ONE free web service. The Express server serves both the API (/api/...)
+# and the built React app, so there is a single URL, no CORS set-up and a single deploy.
+# Set up once: Render Dashboard -> New -> Blueprint -> select this repository -> Apply.
+services:
+  - type: web
+    name: ticketnest
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    # Continuous deployment: redeploy main automatically, but only after the GitHub Actions CI checks pass.
+    autoDeployTrigger: checksPass
+    buildCommand: >-
+      cd frontend && npm ci --include=dev && npm run build &&
+      cd ../backend && npm ci --include=dev && npm run build
+    # The free plan's disk is wiped on every restart, redeploy and wake-up, so each start loads the demo
+    # data (admin account + demo events) before starting the server.
+    startCommand: cd backend && npm run start:demo
+    # Render only switches traffic to a new deploy once this answers 200.
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      - key: STATIC_DIR
+        value: ../frontend/dist
+      - key: JWT_SECRET
+        generateValue: true
+      # Demo admin login, published in the README on purpose so reviewers can try the admin side.
+      # Change it in the Render Dashboard to keep the admin private.
+      - key: ADMIN_EMAIL
+        value: admin@example.com
+      - key: ADMIN_PASSWORD
+        value: Admin@12345
