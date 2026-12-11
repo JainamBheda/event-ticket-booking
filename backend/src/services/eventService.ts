@@ -3,7 +3,7 @@ import { isUniqueConstraintError } from '../db/sqliteErrors';
 import type { Event } from '../domain/event';
 import { ConflictError, NotFoundError, ValidationError } from '../errors';
 import type { CreateEventInput, UpdateEventInput } from '../http/validation/eventSchemas';
-import type { EventRepository } from '../repositories/eventRepository';
+import type { EventRepository, EventSearchCriteria } from '../repositories/eventRepository';
 
 /** Event management and browsing. Enforces the unique-code and future-date rules. */
 export class EventService {
@@ -14,6 +14,11 @@ export class EventService {
 
   listUpcoming(): Event[] {
     return this.events.findUpcoming(this.clock.now().toISOString());
+  }
+
+  /** Upcoming events matching every given filter. Past events are never returned. */
+  search(filters: EventSearchCriteria): Event[] {
+    return this.events.searchUpcoming(filters, this.clock.now().toISOString());
   }
 
   create(input: CreateEventInput): Event {

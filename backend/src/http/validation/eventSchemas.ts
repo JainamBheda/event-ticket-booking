@@ -6,7 +6,7 @@ const MAX_PRICE = 1_000_000;
 const MAX_SEATS = 1_000_000;
 
 /** ISO 8601 date-time that states its timezone (Z or ±hh:mm), so it is never ambiguous. */
-const ISO_DATE_TIME_WITH_ZONE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/;
+export const ISO_DATE_TIME_WITH_ZONE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/;
 
 const code = z
   .string({ error: 'Event code is required' })
@@ -80,3 +80,82 @@ export const updateEventSchema = z
   );
 
 export type UpdateEventInput = z.output<typeof updateEventSchema>;
+
+// ---------------------------------------------------------------------------
+// Search (query string)
+// ---------------------------------------------------------------------------
+
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Query strings send "" for untouched form fields; treat that as "no filter". */
+const blankToUndefined = (value: unknown) =>
+  typeof value === 'string' && value.trim() === '' ? undefined : value;
+
+const optionalText = (label: string) =>
+  z.preprocess(
+    blankToUndefined,
+    z
+      .string({ error: `${label} must be text` })
+      .trim()
+      .max(150, `${label} must be at most 150 characters`)
+      .optional(),
+  );
+
+/**
+ * A date ("2030-02-01") or ISO date-time. A bare date means the start of that day (UTC)
+ * for `from` and the end of that day for `to`, so the range includes the whole end date.
+ */
+const dateBound = (label: string, edge: 'start' | 'end') =>
+  z.preprocess(
+    blankToUndefined,
+    z
+      .string({ error: `${label} must be a date` })
+      .refine(
+        (value) =>
+          (DATE_ONLY.test(value) || ISO_DATE_TIME_WITH_ZONE.test(value)) &&
+          !Number.isNaN(Date.parse(value)),
+        `${label} must be a date (YYYY-MM-DD) or an ISO 8601 date-time`,
+      )
+      .transform((value) => {
+        if (!DATE_ONLY.test(value)) return new Date(value).toISOString();
+        return `${value}T${edge === 'start' ? '00:00:00.000' : '23:59:59.999'}Z`;
+      })
+      .optional(),
+  );
+
+const priceBound = (label: string) =>
+  z.preprocess(
+    blankToUndefined,
+    z.coerce
+      .number({ error: `${label} must be a number` })
+      .min(0, `${label} cannot be negative`)
+      .optional(),
+  );
+
+/** GET /api/events/search?name=&venue=&category=&from=&to=&minPrice=&maxPrice= */
+export const searchEventsSchema = z
+  .object({
+    name: optionalText('Name'),
+    venue: optionalText('Venue'),
+    category: z.preprocess(blankToUndefined, category.optional()),
+    from: dateBound('From date', 'start'),
+    to: dateBound('To date', 'end'),
+    minPrice: priceBound('Minimum price'),
+    maxPrice: priceBound('Maximum price'),
+  })
+  .refine((query) => !query.from || !query.to || query.from <= query.to, {
+    error: 'From date must be on or before the to date',
+    path: ['from'],
+  })
+  .refine(
+    (query) =>
+      query.minPrice === undefined || query.maxPrice === undefined || query.minPrice <= query.maxPrice,
+    { error: 'Minimum price must not be greater than maximum price', path: ['minPrice'] },
+  )
+  .transform(({ minPrice, maxPrice, ...rest }) => ({
+    ...rest,
+    minPriceCents: minPrice === undefined ? undefined : toCents(minPrice),
+    maxPriceCents: maxPrice === undefined ? undefined : toCents(maxPrice),
+  }));
+
+export type EventSearchFilters = z.output<typeof searchEventsSchema>;

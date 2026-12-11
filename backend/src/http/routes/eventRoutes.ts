@@ -2,7 +2,11 @@ import { Router, type RequestHandler } from 'express';
 import type { EventService } from '../../services/eventService';
 import { requireAdmin } from '../middleware/requireAdmin';
 import { presentEvent } from '../presenters';
-import { createEventSchema, updateEventSchema } from '../validation/eventSchemas';
+import {
+  createEventSchema,
+  searchEventsSchema,
+  updateEventSchema,
+} from '../validation/eventSchemas';
 import { parseId, parseOrThrow } from '../validation/validate';
 
 /** /api/events - every route requires a logged-in user; writes require an admin. */
@@ -12,6 +16,12 @@ export function createEventRouter(eventService: EventService, authenticate: Requ
 
   router.get('/', (_req, res) => {
     res.json({ events: eventService.listUpcoming().map(presentEvent) });
+  });
+
+  // Registered before the /:id routes so "search" is never mistaken for an id.
+  router.get('/search', (req, res) => {
+    const filters = parseOrThrow(searchEventsSchema, req.query);
+    res.json({ events: eventService.search(filters).map(presentEvent) });
   });
 
   router.post('/', requireAdmin, (req, res) => {

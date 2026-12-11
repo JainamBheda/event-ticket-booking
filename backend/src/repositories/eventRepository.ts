@@ -19,12 +19,31 @@ const CHANGE_COLUMNS: Record<keyof EventChanges, string> = {
   updatedAt: 'updated_at',
 };
 
+/** Optional search criteria; every given criterion must match. */
+export interface EventSearchCriteria {
+  name?: string;
+  venue?: string;
+  category?: EventCategory;
+  /** Inclusive ISO date-time bounds on the start time. */
+  from?: string;
+  to?: string;
+  minPriceCents?: number;
+  maxPriceCents?: number;
+}
+
+/** Escapes LIKE wildcards so user text is matched literally, then wraps it for "contains". */
+function containsPattern(text: string): string {
+  return `%${text.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
+}
+
 /** Persistence operations for events. */
 export interface EventRepository {
   findById(id: number): Event | undefined;
   findByCode(code: string): Event | undefined;
   /** Events starting strictly after `nowIso`, soonest first. */
   findUpcoming(nowIso: string): Event[];
+  /** Upcoming events (after `nowIso`) matching all criteria, soonest first. */
+  searchUpcoming(criteria: EventSearchCriteria, nowIso: string): Event[];
   create(event: NewEvent): Event;
   update(id: number, changes: EventChanges): Event | undefined;
   delete(id: number): boolean;
@@ -77,6 +96,45 @@ export class SqliteEventRepository implements EventRepository {
     const rows = this.db
       .prepare('SELECT * FROM events WHERE starts_at > ? ORDER BY starts_at ASC, id ASC')
       .all(nowIso) as unknown as EventRow[];
+    return rows.map(toEvent);
+  }
+
+  searchUpcoming(criteria: EventSearchCriteria, nowIso: string): Event[] {
+    const clauses = ['starts_at > ?'];
+    const params: (string | number)[] = [nowIso];
+
+    if (criteria.name) {
+      clauses.push("name LIKE ? ESCAPE '\\'");
+      params.push(containsPattern(criteria.name));
+    }
+    if (criteria.venue) {
+      clauses.push("venue LIKE ? ESCAPE '\\'");
+      params.push(containsPattern(criteria.venue));
+    }
+    if (criteria.category) {
+      clauses.push('category = ?');
+      params.push(criteria.category);
+    }
+    if (criteria.from) {
+      clauses.push('starts_at >= ?');
+      params.push(criteria.from);
+    }
+    if (criteria.to) {
+      clauses.push('starts_at <= ?');
+      params.push(criteria.to);
+    }
+    if (criteria.minPriceCents !== undefined) {
+      clauses.push('price_cents >= ?');
+      params.push(criteria.minPriceCents);
+    }
+    if (criteria.maxPriceCents !== undefined) {
+      clauses.push('price_cents <= ?');
+      params.push(criteria.maxPriceCents);
+    }
+
+    const rows = this.db
+      .prepare(`SELECT * FROM events WHERE ${clauses.join(' AND ')} ORDER BY starts_at ASC, id ASC`)
+      .all(...params) as unknown as EventRow[];
     return rows.map(toEvent);
   }
 
