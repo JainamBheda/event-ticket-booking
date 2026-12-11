@@ -18,14 +18,14 @@ interface RegisterOptions {
   name?: string;
   email?: string;
   password?: string;
-  /** Top up the new wallet with this many rupees (false = leave it empty). */
+  /** Top up the new wallet with this many rupees (false = leave it empty). Default: ₹1,00,000. */
   fundWallet?: number | false;
 }
 
-/** Registers a regular user through the API and returns their token. */
+/** Registers a regular user through the API (with a funded wallet by default) and returns their token. */
 export async function registerUser(
   ctx: TestContext,
-  { fundWallet = false, ...overrides }: RegisterOptions = {},
+  { fundWallet = 100_000, ...overrides }: RegisterOptions = {},
 ): Promise<AuthenticatedUser> {
   const n = next();
   const response = await request(ctx.app)
