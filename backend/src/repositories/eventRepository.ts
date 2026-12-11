@@ -40,8 +40,6 @@ function containsPattern(text: string): string {
 export interface EventRepository {
   findById(id: number): Event | undefined;
   findByCode(code: string): Event | undefined;
-  /** Events starting strictly after `nowIso`, soonest first. */
-  findUpcoming(nowIso: string): Event[];
   /** Upcoming events (after `nowIso`) matching all criteria, soonest first. */
   searchUpcoming(criteria: EventSearchCriteria, nowIso: string): Event[];
   create(event: NewEvent): Event;
@@ -90,13 +88,6 @@ export class SqliteEventRepository implements EventRepository {
       | EventRow
       | undefined;
     return row ? toEvent(row) : undefined;
-  }
-
-  findUpcoming(nowIso: string): Event[] {
-    const rows = this.db
-      .prepare('SELECT * FROM events WHERE starts_at > ? ORDER BY starts_at ASC, id ASC')
-      .all(nowIso) as unknown as EventRow[];
-    return rows.map(toEvent);
   }
 
   searchUpcoming(criteria: EventSearchCriteria, nowIso: string): Event[] {

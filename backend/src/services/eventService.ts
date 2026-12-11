@@ -12,8 +12,9 @@ export class EventService {
     private readonly clock: Clock,
   ) {}
 
+  /** All events that have not started yet, soonest first. */
   listUpcoming(): Event[] {
-    return this.events.findUpcoming(this.clock.now().toISOString());
+    return this.search({});
   }
 
   /** Upcoming events matching every given filter. Past events are never returned. */
