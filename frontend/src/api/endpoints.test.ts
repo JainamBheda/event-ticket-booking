@@ -1,0 +1,85 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { authApi, bookingsApi, eventsApi } from './endpoints';
+
+/** Records each request and answers with `body`. */
+function stubFetch(body: unknown, status = 200) {
+  const fetchMock = vi.fn().mockImplementation(
+    async () =>
+      new Response(status === 204 ? null : JSON.stringify(body), {
+        status,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+  );
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}
+
+function lastCall(fetchMock: ReturnType<typeof vi.fn>) {
+  const [url, init] = fetchMock.mock.calls.at(-1)!;
+  return { url, method: init.method, body: init.body ? JSON.parse(init.body) : undefined };
+}
+
+describe('API endpoints', () => {
+  beforeEach(() => vi.unstubAllGlobals());
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('auth endpoints post credentials and unwrap the profile', async () => {
+    const fetchMock = stubFetch({ token: 't', user: { id: 1 } });
+    await authApi.register({ name: 'A', email: 'a@x.com', password: 'p' });
+    expect(lastCall(fetchMock)).toEqual({
+      url: '/api/auth/register',
+      method: 'POST',
+      body: { name: 'A', email: 'a@x.com', password: 'p' },
+    });
+
+    await authApi.login({ email: 'a@x.com', password: 'p' });
+    expect(lastCall(fetchMock)).toMatchObject({ url: '/api/auth/login', method: 'POST' });
+
+    stubFetch({ user: { id: 1, name: 'A' } });
+    await expect(authApi.me()).resolves.toEqual({ id: 1, name: 'A' });
+  });
+
+  it('event endpoints use the documented paths and unwrap their payloads', async () => {
+    let fetchMock = stubFetch({ events: [{ id: 1 }] });
+    await expect(eventsApi.list()).resolves.toEqual([{ id: 1 }]);
+    await eventsApi.search({ category: 'sports', name: '' });
+    expect(lastCall(fetchMock).url).toBe('/api/events/search?category=sports');
+
+    fetchMock = stubFetch({ event: { id: 9 } });
+    const input = {
+      code: 'C',
+      name: 'N',
+      venue: 'V',
+      category: 'concert' as const,
+      startsAt: '2030-01-01T00:00:00.000Z',
+      price: 1,
+      seatsAvailable: 2,
+    };
+    await expect(eventsApi.create(input)).resolves.toEqual({ id: 9 });
+    expect(lastCall(fetchMock)).toMatchObject({ url: '/api/events', method: 'POST', body: input });
+
+    await eventsApi.update(9, { name: 'New' });
+    expect(lastCall(fetchMock)).toMatchObject({ url: '/api/events/9', method: 'PUT', body: { name: 'New' } });
+
+    await eventsApi.addSeats(9, 50);
+    expect(lastCall(fetchMock)).toMatchObject({ url: '/api/events/9/add-seats', body: { seats: 50 } });
+
+    fetchMock = stubFetch(undefined, 204);
+    await eventsApi.remove(9);
+    expect(lastCall(fetchMock)).toMatchObject({ url: '/api/events/9', method: 'DELETE' });
+
+    fetchMock = stubFetch({ booking: { id: 3 } });
+    await expect(eventsApi.book(9, 2)).resolves.toEqual({ id: 3 });
+    expect(lastCall(fetchMock)).toMatchObject({ url: '/api/events/9/book', body: { tickets: 2 } });
+  });
+
+  it('booking endpoints list and cancel the current user bookings', async () => {
+    let fetchMock = stubFetch({ bookings: [{ id: 3 }] });
+    await expect(bookingsApi.mine()).resolves.toEqual([{ id: 3 }]);
+    expect(lastCall(fetchMock).url).toBe('/api/bookings/me');
+
+    fetchMock = stubFetch({ booking: { id: 3, status: 'cancelled' } });
+    await expect(bookingsApi.cancel(3)).resolves.toMatchObject({ status: 'cancelled' });
+    expect(lastCall(fetchMock)).toMatchObject({ url: '/api/bookings/3/cancel', method: 'POST' });
+  });
+});
