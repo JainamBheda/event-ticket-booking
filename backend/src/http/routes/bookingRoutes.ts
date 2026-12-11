@@ -1,4 +1,5 @@
 import { Router, type RequestHandler } from 'express';
+import { fromCents } from '../../domain/money';
 import type { BookingService } from '../../services/bookingService';
 import { presentBooking } from '../presenters';
 import { currentUser } from '../requestContext';
@@ -16,8 +17,8 @@ export function createBookingRouter(bookingService: BookingService, authenticate
 
   router.post('/:id/cancel', (req, res) => {
     const bookingId = parseId(req.params.id, 'Booking id');
-    const booking = bookingService.cancel(currentUser(req).id, bookingId);
-    res.json({ booking: presentBooking(booking) });
+    const { booking, refundedCents } = bookingService.cancel(currentUser(req).id, bookingId);
+    res.json({ booking: presentBooking(booking), refund: fromCents(refundedCents) });
   });
 
   return router;

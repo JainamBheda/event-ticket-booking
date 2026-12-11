@@ -69,9 +69,9 @@ export class BookingService implements EventDeletionHook {
   /**
    * Cancels a booking: only its owner may do so, only before the event starts, and only once.
    * The booking is kept (status "cancelled"), its tickets go back to the event's seats and
-   * the amount paid goes back to the wallet.
+   * the amount paid goes back to the wallet (reported as `refundedCents`).
    */
-  cancel(userId: number, bookingId: number): BookingDetails {
+  cancel(userId: number, bookingId: number): { booking: BookingDetails; refundedCents: number } {
     return this.transaction(() => {
       const now = this.clock.now();
       const booking = this.bookings.findById(bookingId);
@@ -90,14 +90,14 @@ export class BookingService implements EventDeletionHook {
       // Conditional update: a concurrent cancel of the same booking can only succeed once.
       if (!this.bookings.markCancelled(bookingId, now.toISOString())) throw alreadyCancelled();
       this.events.increaseSeats(booking.eventId, booking.tickets);
-      this.payments.refundBooking({
+      const refundedCents = this.payments.refundBooking({
         userId: booking.userId,
         bookingId,
         description: `Refund for cancelled booking #${bookingId}: ${booking.event.name}`,
       });
 
       const cancelled: BookingWithEvent = { ...booking, status: 'cancelled', cancelledAt: now.toISOString() };
-      return this.withCancellability(cancelled, now);
+      return { booking: this.withCancellability(cancelled, now), refundedCents };
     });
   }
 
