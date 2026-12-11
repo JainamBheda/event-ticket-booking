@@ -26,6 +26,18 @@ describe('EventsPage', () => {
     expect(screen.getByRole('heading', { name: 'DevConf' })).toBeInTheDocument();
   });
 
+  it('shows customers the Events, My bookings and Wallet sections', async () => {
+    renderApp('/', { user: regularUser });
+    await screen.findByRole('heading', { name: 'Rock Night' });
+
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+    expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual([
+      'Events',
+      'My bookings',
+      'Wallet',
+    ]);
+  });
+
   it('searches with the filters the user filled in', async () => {
     renderApp('/', { user: regularUser });
     await screen.findByRole('heading', { name: 'Rock Night' });

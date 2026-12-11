@@ -1,4 +1,4 @@
-import type { Booking, EventItem, WalletTransaction } from '../api/types';
+import type { Booking, EventItem, Revenue, WalletTransaction } from '../api/types';
 
 let sequence = 0;
 
@@ -58,6 +58,37 @@ export function makeWalletTransaction(overrides: Partial<WalletTransaction> = {}
     description: 'Added money to wallet',
     bookingId: null,
     createdAt: '2030-01-01T09:00:00.000Z',
+    ...overrides,
+  };
+}
+
+/** Platform revenue as the admin sees it: one payment and one refund by the same customer. */
+export function makeRevenue(overrides: Partial<Revenue> = {}): Revenue {
+  const customer = { id: 1, name: 'Asha Patel', email: 'asha@example.com' };
+  return {
+    collected: 4497,
+    refunded: 1499,
+    balance: 2998,
+    transactions: [
+      {
+        id: 2,
+        type: 'refund',
+        amount: -1499,
+        description: 'Refund for cancelled booking #3: Rock Night',
+        bookingId: 3,
+        createdAt: '2030-01-01T11:00:00.000Z',
+        user: customer,
+      },
+      {
+        id: 1,
+        type: 'payment',
+        amount: 2998,
+        description: 'Payment for 2 x Rock Night (ROCK-1)',
+        bookingId: 4,
+        createdAt: '2030-01-01T10:00:00.000Z',
+        user: customer,
+      },
+    ],
     ...overrides,
   };
 }
