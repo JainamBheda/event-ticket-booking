@@ -1,0 +1,35 @@
+import { apiRequest } from './client';
+import type { AuthResponse, Booking, EventFilters, EventInput, EventItem, User } from './types';
+
+export const authApi = {
+  register: (input: { name: string; email: string; password: string }) =>
+    apiRequest<AuthResponse>('/auth/register', { method: 'POST', body: input }),
+  login: (input: { email: string; password: string }) =>
+    apiRequest<AuthResponse>('/auth/login', { method: 'POST', body: input }),
+  me: () => apiRequest<{ user: User }>('/auth/me').then((response) => response.user),
+};
+
+export const eventsApi = {
+  list: () => apiRequest<{ events: EventItem[] }>('/events').then((r) => r.events),
+  search: (filters: EventFilters) =>
+    apiRequest<{ events: EventItem[] }>('/events/search', { query: { ...filters } }).then((r) => r.events),
+  create: (input: EventInput) =>
+    apiRequest<{ event: EventItem }>('/events', { method: 'POST', body: input }).then((r) => r.event),
+  update: (id: number, changes: Partial<Omit<EventInput, 'seatsAvailable'>>) =>
+    apiRequest<{ event: EventItem }>(`/events/${id}`, { method: 'PUT', body: changes }).then((r) => r.event),
+  remove: (id: number) => apiRequest<void>(`/events/${id}`, { method: 'DELETE' }),
+  book: (id: number, tickets: number) =>
+    apiRequest<{ booking: Booking }>(`/events/${id}/book`, { method: 'POST', body: { tickets } }).then(
+      (r) => r.booking,
+    ),
+  addSeats: (id: number, seats: number) =>
+    apiRequest<{ event: EventItem }>(`/events/${id}/add-seats`, { method: 'POST', body: { seats } }).then(
+      (r) => r.event,
+    ),
+};
+
+export const bookingsApi = {
+  mine: () => apiRequest<{ bookings: Booking[] }>('/bookings/me').then((r) => r.bookings),
+  cancel: (id: number) =>
+    apiRequest<{ booking: Booking }>(`/bookings/${id}/cancel`, { method: 'POST' }).then((r) => r.booking),
+};
