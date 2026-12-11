@@ -21,12 +21,12 @@ export function PlatformWalletPanel({ revenue, error }: PlatformWalletPanelProps
       <div className="grid gap-px bg-slate-100 lg:grid-cols-3">
         <div className="bg-linear-to-br from-emerald-600 via-teal-600 to-cyan-600 p-6 text-white">
           <h2 id="platform-wallet-heading" className="flex items-center gap-2 text-sm font-semibold text-emerald-50">
-            <WalletIcon className="size-5" /> Platform wallet
+            <WalletIcon className="size-5" /> Net balance
           </h2>
           <p data-testid="revenue-balance" className="mt-2 text-4xl font-extrabold tracking-tight">
             {revenue ? formatMoney(revenue.balance) : '…'}
           </p>
-          <p className="mt-1 text-xs text-emerald-50">Net balance: payments received minus refunds (demo money).</p>
+          <p className="mt-1 text-xs text-emerald-50">Payments received minus refunds (demo money).</p>
         </div>
         {stats.map((stat) => (
           <div key={stat.id} className="bg-white p-6">

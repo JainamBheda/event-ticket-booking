@@ -16,6 +16,13 @@ export function RequireAdmin() {
   return <Outlet />;
 }
 
+/** Customer pages (events dashboard, my bookings); admins are sent to the admin page instead. */
+export function CustomerOnly() {
+  const { isAdmin } = useAuth();
+  if (isAdmin) return <Navigate to="/admin" replace />;
+  return <Outlet />;
+}
+
 /** Login and register pages: a logged-in user has no business there. */
 export function GuestOnly() {
   const { user } = useAuth();

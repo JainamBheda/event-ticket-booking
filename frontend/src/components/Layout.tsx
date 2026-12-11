@@ -10,13 +10,28 @@ function navClass({ isActive }: { isActive: boolean }) {
   }`;
 }
 
-/** The demo-wallet balance, always visible in the header; opens the wallet page. */
-function WalletChip() {
+/** Navigation per role: customers book and pay; admins manage events and see the money come in. */
+const CUSTOMER_LINKS = [
+  { to: '/', label: 'Events', end: true },
+  { to: '/bookings', label: 'My bookings', end: false },
+  { to: '/wallet', label: 'Wallet', end: false },
+];
+const ADMIN_LINKS = [
+  { to: '/admin', label: 'Admin', end: false },
+  { to: '/wallet', label: 'Wallet', end: false },
+];
+
+/**
+ * The wallet balance, always visible in the header; opens the wallet page.
+ * For admins it is the platform wallet's net balance (customer payments minus refunds).
+ */
+function WalletChip({ isAdmin }: { isAdmin: boolean }) {
   const { balance } = useWallet();
+  const name = isAdmin ? 'Platform wallet balance' : 'Wallet balance';
   return (
     <Link
       to="/wallet"
-      aria-label={balance === null ? 'Wallet balance loading' : `Wallet balance ${formatMoney(balance)}`}
+      aria-label={balance === null ? `${name} loading` : `${name} ${formatMoney(balance)}`}
       className="flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-sm font-bold text-emerald-700 transition hover:bg-emerald-100"
     >
       <WalletIcon className="size-4" />
@@ -39,7 +54,10 @@ export function Layout() {
     <div className="flex min-h-screen flex-col">
       <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-white/80 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:px-6">
-          <Link to="/" className="flex items-center gap-2 text-lg font-extrabold tracking-tight text-slate-900">
+          <Link
+            to={isAdmin ? '/admin' : '/'}
+            className="flex items-center gap-2 text-lg font-extrabold tracking-tight text-slate-900"
+          >
             <span className="grid size-9 place-items-center rounded-xl bg-linear-to-br from-indigo-600 to-fuchsia-500 text-white shadow-md">
               <TicketIcon className="size-5" />
             </span>
@@ -47,24 +65,15 @@ export function Layout() {
           </Link>
 
           <nav aria-label="Main" className="ml-2 flex items-center gap-1 overflow-x-auto">
-            <NavLink to="/" end className={navClass}>
-              Events
-            </NavLink>
-            <NavLink to="/bookings" className={navClass}>
-              My bookings
-            </NavLink>
-            <NavLink to="/wallet" className={navClass}>
-              Wallet
-            </NavLink>
-            {isAdmin && (
-              <NavLink to="/admin" className={navClass}>
-                Admin
+            {(isAdmin ? ADMIN_LINKS : CUSTOMER_LINKS).map((link) => (
+              <NavLink key={link.to} to={link.to} end={link.end} className={navClass}>
+                {link.label}
               </NavLink>
-            )}
+            ))}
           </nav>
 
           <div className="ml-auto flex items-center gap-3">
-            <WalletChip />
+            <WalletChip isAdmin={isAdmin} />
             <div className="hidden text-right leading-tight md:block">
               <p className="text-sm font-semibold text-slate-800">{user?.name}</p>
               <p className="text-xs text-slate-500">{isAdmin ? 'Administrator' : user?.email}</p>

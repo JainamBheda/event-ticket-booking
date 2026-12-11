@@ -1,17 +1,19 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { walletApi } from '../api/endpoints';
-import type { TopUpResponse, Wallet } from '../api/types';
+import { adminApi, walletApi } from '../api/endpoints';
+import type { Revenue, TopUpResponse, Wallet } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import { errorMessage } from '../components/FormError';
 
 interface WalletContextValue {
-  /** The logged-in user's wallet; null until it has loaded (and when logged out). */
+  /** A customer's own wallet; null until it has loaded, when logged out, and for admins. */
   wallet: Wallet | null;
-  /** Shortcut for wallet.balance, or null while unknown. */
+  /** For admins: the platform wallet, where customers' payments are credited. */
+  revenue: Revenue | null;
+  /** The customer's balance, or the platform's net balance for an admin; null while unknown. */
   balance: number | null;
   loading: boolean;
   error: string | null;
-  /** Re-reads the wallet, e.g. after a booking was paid for or refunded. */
+  /** Re-reads the wallet (or the platform wallet), e.g. after a booking was paid for or refunded. */
   refresh: () => Promise<void>;
   /** Adds demo money; rejects with the API error if the amount is refused. */
   topUp: (amount: number) => Promise<TopUpResponse>;
@@ -20,13 +22,15 @@ interface WalletContextValue {
 const WalletContext = createContext<WalletContextValue | null>(null);
 
 /**
- * Keeps the logged-in user's demo wallet in one place, so the header balance, the wallet
- * page and the booking dialog always agree. Reloads whenever a different user logs in.
+ * Keeps the logged-in account's money in one place, so the header balance, the wallet page and
+ * the booking dialog always agree. Customers have a personal demo wallet; for an admin this is
+ * the platform wallet that customers' payments are credited to. Reloads when the account changes.
  */
 export function WalletProvider({ children }: { children: ReactNode }) {
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const userId = user?.id ?? null;
   const [wallet, setWallet] = useState<Wallet | null>(null);
+  const [revenue, setRevenue] = useState<Revenue | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Only the newest request may update state, so a slow, stale response can't win.
@@ -37,22 +41,27 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     const request = latestRequest.current;
     setLoading(true);
     try {
-      const fresh = await walletApi.get();
-      if (request === latestRequest.current) {
-        setWallet(fresh);
-        setError(null);
+      if (isAdmin) {
+        const fresh = await adminApi.revenue();
+        if (request === latestRequest.current) setRevenue(fresh);
+      } else {
+        const fresh = await walletApi.get();
+        if (request === latestRequest.current) setWallet(fresh);
       }
+      if (request === latestRequest.current) setError(null);
     } catch (caught) {
       if (request === latestRequest.current) setError(errorMessage(caught));
     } finally {
       if (request === latestRequest.current) setLoading(false);
     }
-  }, []);
+  }, [isAdmin]);
 
   useEffect(() => {
+    // A different account (or role): forget the previous one's money first.
+    latestRequest.current += 1;
+    setWallet(null);
+    setRevenue(null);
     if (userId === null) {
-      latestRequest.current += 1;
-      setWallet(null);
       setError(null);
       setLoading(false);
       return;
@@ -72,8 +81,16 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<WalletContextValue>(
-    () => ({ wallet, balance: wallet?.balance ?? null, loading, error, refresh, topUp }),
-    [wallet, loading, error, refresh, topUp],
+    () => ({
+      wallet,
+      revenue,
+      balance: (isAdmin ? revenue?.balance : wallet?.balance) ?? null,
+      loading,
+      error,
+      refresh,
+      topUp,
+    }),
+    [wallet, revenue, isAdmin, loading, error, refresh, topUp],
   );
 
   return <WalletContext.Provider value={value}>{children}</WalletContext.Provider>;

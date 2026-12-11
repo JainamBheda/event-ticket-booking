@@ -1,16 +1,23 @@
 import { Route, Routes } from 'react-router';
-import { AuthProvider } from './auth/AuthContext';
+import { AuthProvider, useAuth } from './auth/AuthContext';
 import { Layout } from './components/Layout';
-import { GuestOnly, RequireAdmin, RequireAuth } from './components/RouteGuards';
+import { CustomerOnly, GuestOnly, RequireAdmin, RequireAuth } from './components/RouteGuards';
 import { ToastProvider } from './components/Toast';
 import { AdminPage } from './pages/AdminPage';
 import { EventsPage } from './pages/EventsPage';
 import { LoginPage } from './pages/LoginPage';
 import { MyBookingsPage } from './pages/MyBookingsPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { PlatformWalletPage } from './pages/PlatformWalletPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { WalletPage } from './pages/WalletPage';
 import { WalletProvider } from './wallet/WalletContext';
+
+/** Customers see their own demo wallet; admins see the platform wallet customers pay into. */
+function WalletRoute() {
+  const { isAdmin } = useAuth();
+  return isAdmin ? <PlatformWalletPage /> : <WalletPage />;
+}
 
 export function App() {
   return (
@@ -25,9 +32,11 @@ export function App() {
 
             <Route element={<RequireAuth />}>
               <Route element={<Layout />}>
-                <Route index element={<EventsPage />} />
-                <Route path="/bookings" element={<MyBookingsPage />} />
-                <Route path="/wallet" element={<WalletPage />} />
+                <Route element={<CustomerOnly />}>
+                  <Route index element={<EventsPage />} />
+                  <Route path="/bookings" element={<MyBookingsPage />} />
+                </Route>
+                <Route path="/wallet" element={<WalletRoute />} />
                 <Route element={<RequireAdmin />}>
                   <Route path="/admin" element={<AdminPage />} />
                 </Route>

@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
-import { adminApi, eventsApi } from '../api/endpoints';
-import type { EventItem, Revenue } from '../api/types';
+import { eventsApi } from '../api/endpoints';
+import type { EventItem } from '../api/types';
 import { AddSeatsDialog } from '../components/AddSeatsDialog';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { EventFormDialog } from '../components/EventFormDialog';
 import { errorMessage, FormError } from '../components/FormError';
 import { PencilIcon, PlusIcon, SeatIcon, TrashIcon } from '../components/icons';
-import { PlatformWalletPanel } from '../components/PlatformWalletPanel';
 import { useToast } from '../components/Toast';
 import { CATEGORY_STYLES } from '../lib/categories';
 import { formatDateTime, formatPrice } from '../lib/format';
+import { useWallet } from '../wallet/WalletContext';
 
 type DialogState =
   | { kind: 'create' }
@@ -20,12 +20,11 @@ type DialogState =
 
 export function AdminPage() {
   const toast = useToast();
+  const { refresh: refreshPlatformWallet } = useWallet();
   const [events, setEvents] = useState<EventItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<DialogState>(null);
-  const [revenue, setRevenue] = useState<Revenue | null>(null);
-  const [revenueError, setRevenueError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -39,19 +38,9 @@ export function AdminPage() {
     }
   }, []);
 
-  const loadRevenue = useCallback(async () => {
-    try {
-      setRevenue(await adminApi.revenue());
-      setRevenueError(null);
-    } catch (caught) {
-      setRevenueError(errorMessage(caught));
-    }
-  }, []);
-
   useEffect(() => {
     void load();
-    void loadRevenue();
-  }, [load, loadRevenue]);
+  }, [load]);
 
   /** Runs an admin action, then closes the dialog, confirms with a toast and reloads. */
   async function act(action: () => Promise<unknown>, message: string) {
@@ -59,8 +48,8 @@ export function AdminPage() {
     setDialog(null);
     toast.success(message);
     void load();
-    // Deleting an event refunds its bookings, which changes the platform wallet.
-    void loadRevenue();
+    // Deleting an event refunds its bookings, which changes the platform wallet balance.
+    void refreshPlatformWallet();
   }
 
   const totalSeats = events.reduce((sum, event) => sum + event.seatsAvailable, 0);
@@ -90,8 +79,6 @@ export function AdminPage() {
           </div>
         ))}
       </dl>
-
-      <PlatformWalletPanel revenue={revenue} error={revenueError} />
 
       <FormError message={error} />
 
