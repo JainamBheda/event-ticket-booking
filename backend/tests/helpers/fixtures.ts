@@ -14,17 +14,35 @@ export interface AuthenticatedUser {
   user: { id: number; name: string; email: string; role: 'user' | 'admin' };
 }
 
+interface RegisterOptions {
+  name?: string;
+  email?: string;
+  password?: string;
+  /** Top up the new wallet with this many rupees (false = leave it empty). */
+  fundWallet?: number | false;
+}
+
 /** Registers a regular user through the API and returns their token. */
 export async function registerUser(
   ctx: TestContext,
-  overrides: Partial<{ name: string; email: string; password: string }> = {},
+  { fundWallet = false, ...overrides }: RegisterOptions = {},
 ): Promise<AuthenticatedUser> {
   const n = next();
   const response = await request(ctx.app)
     .post('/api/auth/register')
     .send({ name: `User ${n}`, email: `user${n}@example.com`, password: 'password-123', ...overrides });
   if (response.status !== 201) throw new Error(`registerUser failed: ${JSON.stringify(response.body)}`);
+  if (fundWallet !== false) await topUpWallet(ctx, response.body.token, fundWallet);
   return response.body;
+}
+
+/** Adds demo money to a user's wallet through the API. */
+export async function topUpWallet(ctx: TestContext, token: string, amount: number): Promise<void> {
+  const response = await request(ctx.app)
+    .post('/api/wallet/top-up')
+    .set('Authorization', `Bearer ${token}`)
+    .send({ amount });
+  if (response.status !== 201) throw new Error(`topUpWallet failed: ${JSON.stringify(response.body)}`);
 }
 
 /** Inserts an admin directly (admins can't self-register) and logs in through the API. */

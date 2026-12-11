@@ -1,6 +1,7 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, expect, it } from 'vitest';
 import { inTransaction, openDatabase } from '../src/db/database';
 
@@ -73,6 +74,48 @@ describe('database', () => {
 
     const count = db.prepare('SELECT COUNT(*) AS count FROM users').get();
     expect(count?.count).toBe(0);
+    db.close();
+  });
+
+  it('upgrades a database created before wallets existed, keeping its data', () => {
+    const path = tempDbPath();
+    mkdirSync(dirname(path), { recursive: true });
+    const legacy = new DatabaseSync(path);
+    legacy.exec(
+      "CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE COLLATE NOCASE, password_hash TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'user', created_at TEXT NOT NULL)",
+    );
+    legacy.exec(
+      "INSERT INTO users (name, email, password_hash, role, created_at) VALUES ('Old', 'old@example.com', 'x', 'user', '2029-01-01T00:00:00.000Z')",
+    );
+    legacy.close();
+
+    const db = openDatabase(path);
+    const user = db.prepare('SELECT email, wallet_balance_cents FROM users').get();
+    const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((r) => r.name);
+
+    expect(user).toMatchObject({ email: 'old@example.com', wallet_balance_cents: 0 });
+    expect(tables).toContain('wallet_transactions');
+    db.close();
+  });
+
+  it('runs a nested transaction as part of the outer one', () => {
+    const db = openDatabase(':memory:');
+    const insert = (email: string) =>
+      db
+        .prepare(
+          "INSERT INTO users (name, email, password_hash, role, created_at) VALUES ('N', ?, 'x', 'user', 'now')",
+        )
+        .run(email);
+
+    expect(() =>
+      inTransaction(db, () => {
+        insert('outer@example.com');
+        inTransaction(db, () => insert('inner@example.com'));
+        throw new Error('outer fails after inner finished');
+      }),
+    ).toThrow('outer fails');
+
+    expect(db.prepare('SELECT COUNT(*) AS count FROM users').get()?.count).toBe(0);
     db.close();
   });
 
