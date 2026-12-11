@@ -63,6 +63,17 @@ describe('paying for bookings with the wallet', () => {
     expect(after.transactions).toHaveLength(1);
   });
 
+  it('tells the user what the booking costs and what their wallet holds', async () => {
+    const cheap = await createEvent(ctx, admin.token, { code: 'CHEAP-1', price: 49.99 });
+    const user = await registerUser(ctx, { fundWallet: 10 });
+
+    const response = await bookTickets(ctx, user.token, cheap.id, 1);
+
+    expect(response.status).toBe(402);
+    expect(response.body.error.message).toContain('costs ₹49.99');
+    expect(response.body.error.message).toContain('your wallet has ₹10');
+  });
+
   it('rejects a booking with an empty wallet', async () => {
     const user = await registerUser(ctx, { fundWallet: false });
 
