@@ -1,0 +1,88 @@
+import bcrypt from 'bcryptjs';
+import request from 'supertest';
+import { SqliteUserRepository } from '../../src/repositories/userRepository';
+import type { TestContext } from './testApp';
+
+let sequence = 0;
+function next(): number {
+  sequence += 1;
+  return sequence;
+}
+
+export interface AuthenticatedUser {
+  token: string;
+  user: { id: number; name: string; email: string; role: 'user' | 'admin' };
+}
+
+/** Registers a regular user through the API and returns their token. */
+export async function registerUser(
+  ctx: TestContext,
+  overrides: Partial<{ name: string; email: string; password: string }> = {},
+): Promise<AuthenticatedUser> {
+  const n = next();
+  const response = await request(ctx.app)
+    .post('/api/auth/register')
+    .send({ name: `User ${n}`, email: `user${n}@example.com`, password: 'password-123', ...overrides });
+  if (response.status !== 201) throw new Error(`registerUser failed: ${JSON.stringify(response.body)}`);
+  return response.body;
+}
+
+/** Inserts an admin directly (admins can't self-register) and logs in through the API. */
+export async function createAdmin(ctx: TestContext): Promise<AuthenticatedUser> {
+  const n = next();
+  const email = `admin${n}@example.com`;
+  const password = 'admin-password-1';
+  new SqliteUserRepository(ctx.db).create({
+    name: `Admin ${n}`,
+    email,
+    passwordHash: await bcrypt.hash(password, 4),
+    role: 'admin',
+    createdAt: ctx.clock.now().toISOString(),
+  });
+  const response = await request(ctx.app).post('/api/auth/login').send({ email, password });
+  if (response.status !== 200) throw new Error(`createAdmin failed: ${JSON.stringify(response.body)}`);
+  return response.body;
+}
+
+export interface EventPayload {
+  code: string;
+  name: string;
+  venue: string;
+  category: string;
+  startsAt: string;
+  price: number;
+  seatsAvailable: number;
+}
+
+/** A valid event payload (one month after the test clock's "now"); override any field. */
+export function eventPayload(overrides: Partial<EventPayload> = {}): EventPayload {
+  const n = next();
+  return {
+    code: `EVT-${n}`,
+    name: `Sample Event ${n}`,
+    venue: 'City Arena',
+    category: 'concert',
+    startsAt: '2030-02-01T18:30:00.000Z',
+    price: 49.99,
+    seatsAvailable: 100,
+    ...overrides,
+  };
+}
+
+/** Creates an event through the API as an admin and returns the created event. */
+export async function createEvent(
+  ctx: TestContext,
+  adminToken: string,
+  overrides: Partial<EventPayload> = {},
+) {
+  const response = await request(ctx.app)
+    .post('/api/events')
+    .set('Authorization', `Bearer ${adminToken}`)
+    .send(eventPayload(overrides));
+  if (response.status !== 201) throw new Error(`createEvent failed: ${JSON.stringify(response.body)}`);
+  return response.body.event;
+}
+
+export function bearer(token: string): [string, string] {
+  return ['Authorization', `Bearer ${token}`];
+}
