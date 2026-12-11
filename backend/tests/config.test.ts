@@ -33,6 +33,12 @@ describe('loadConfig', () => {
     });
   });
 
+  it('serves the built frontend only when STATIC_DIR is set', () => {
+    expect(loadConfig({}).staticDir).toBeUndefined();
+    expect(loadConfig({ STATIC_DIR: '   ' }).staticDir).toBeUndefined();
+    expect(loadConfig({ STATIC_DIR: ' ../frontend/dist ' }).staticDir).toBe('../frontend/dist');
+  });
+
   it('refuses to start in production without a JWT secret', () => {
     expect(() => loadConfig({ NODE_ENV: 'production' })).toThrow(/JWT_SECRET/);
   });
