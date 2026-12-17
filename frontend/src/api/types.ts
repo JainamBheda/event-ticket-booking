@@ -25,6 +25,17 @@ export interface AuthResponse {
   user: User;
 }
 
+/** A kind of ticket for an event (e.g. "Gold"), with its own price and seats. */
+export interface TicketType {
+  id: number;
+  name: string;
+  price: number;
+  seatsAvailable: number;
+}
+
+/** Most tickets in one booking, and per customer per event (the server enforces both). */
+export const MAX_TICKETS_PER_BOOKING = 10;
+
 export interface EventItem {
   id: number;
   code: string;
@@ -33,8 +44,12 @@ export interface EventItem {
   category: EventCategory;
   /** ISO 8601 UTC timestamp. */
   startsAt: string;
+  /** The cheapest ticket type's price. */
   price: number;
+  /** Seats left across all ticket types. */
   seatsAvailable: number;
+  /** Cheapest first; always at least one. */
+  ticketTypes: TicketType[];
   description: string | null;
   /** Poster image URL. */
   imageUrl: string | null;
@@ -47,19 +62,30 @@ export interface EventItem {
   updatedAt: string;
 }
 
-/** The editable fields of an event, as sent to create/update. */
-export interface EventInput {
+/** The details of an event shared by create and update. */
+export interface EventDetailsInput {
   code: string;
   name: string;
   venue: string;
   category: EventCategory;
   startsAt: string;
-  price: number;
-  seatsAvailable: number;
   description?: string | null;
   imageUrl?: string | null;
   city?: string | null;
   endsAt?: string | null;
+}
+
+/** A new event, with its ticket types. */
+export interface EventInput extends EventDetailsInput {
+  ticketTypes: { name: string; price: number; seatsAvailable: number }[];
+}
+
+/**
+ * Changes to an event. A ticket type with `id` is renamed or re-priced (its seats change through
+ * add-seats); one without `id` is added and needs its seats.
+ */
+export interface EventUpdate extends Partial<EventDetailsInput> {
+  ticketTypes?: { id?: number; name: string; price: number; seatsAvailable?: number }[];
 }
 
 /** A city with upcoming events. */
@@ -74,6 +100,7 @@ export interface Booking {
   id: number;
   userId: number;
   eventId: number;
+  ticketType: { id: number; name: string } | null;
   tickets: number;
   unitPrice: number;
   totalPrice: number;

@@ -112,9 +112,21 @@ export function EventDetailsPage() {
         <aside className="lg:sticky lg:top-24 lg:self-start">
           <div className="card space-y-4 p-5">
             <div>
-              <p className="text-xs text-ink-500">Tickets from</p>
+              <p className="text-xs text-ink-500">{event.ticketTypes.length > 1 ? 'Tickets from' : 'Ticket price'}</p>
               <p className="font-display text-3xl font-bold text-ink-950">{formatPrice(event.price)}</p>
             </div>
+            {event.ticketTypes.length > 1 && (
+              <ul aria-label="Ticket types" className="divide-y divide-paper-200 rounded-xl border border-paper-200 text-sm">
+                {event.ticketTypes.map((type) => (
+                  <li key={type.id} className="flex items-center justify-between gap-3 px-3 py-2">
+                    <span className="font-semibold text-ink-800">{type.name}</span>
+                    <span className={type.seatsAvailable === 0 ? 'text-ink-400' : 'font-bold text-ink-950'}>
+                      {type.seatsAvailable === 0 ? 'Sold out' : formatPrice(type.price)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
             <p className="flex items-center gap-2 text-sm text-ink-600">
               <SeatIcon className="text-ink-400" /> {availability.label}
             </p>
@@ -134,7 +146,7 @@ export function EventDetailsPage() {
         <BookingDialog
           event={event}
           walletBalance={wallet.balance}
-          onConfirm={(tickets) => bookTickets(event, tickets)}
+          onConfirm={(tickets, ticketTypeId) => bookTickets(event, tickets, ticketTypeId)}
           onClose={() => setBooking(false)}
         />
       )}

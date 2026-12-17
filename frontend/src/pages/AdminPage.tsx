@@ -124,7 +124,10 @@ export function AdminPage() {
                         </span>
                       </td>
                       <td className="px-5 py-3 whitespace-nowrap text-ink-600">{formatDateTime(event.startsAt)}</td>
-                      <td className="px-5 py-3 text-right font-semibold">{formatPrice(event.price)}</td>
+                      <td className="px-5 py-3 text-right font-semibold whitespace-nowrap">
+                        {event.ticketTypes.length > 1 && <span className="mr-1 text-xs font-normal text-ink-400">from</span>}
+                        {formatPrice(event.price)}
+                      </td>
                       <td className={`px-5 py-3 text-right font-semibold ${event.seatsAvailable === 0 ? 'text-red-700' : ''}`}>
                         {event.seatsAvailable}
                       </td>
@@ -173,8 +176,11 @@ export function AdminPage() {
       {dialog?.kind === 'add-seats' && (
         <AddSeatsDialog
           event={dialog.event}
-          onSubmit={(seats) =>
-            act(() => eventsApi.addSeats(dialog.event.id, seats), `Added ${seats} seats to ${dialog.event.name}.`)
+          onSubmit={(seats, ticketTypeId) =>
+            act(
+              () => eventsApi.addSeats(dialog.event.id, seats, ticketTypeId),
+              `Added ${seats} seats to ${dialog.event.name}.`,
+            )
           }
           onClose={() => setDialog(null)}
         />

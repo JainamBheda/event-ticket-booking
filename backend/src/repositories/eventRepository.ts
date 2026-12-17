@@ -1,13 +1,18 @@
-import type { Database } from '../db/database';
-import type { Event, EventCategory } from '../domain/event';
+import { inTransaction, type Database } from '../db/database';
+import type { Event, EventCategory, TicketType } from '../domain/event';
 
-export type NewEvent = Omit<Event, 'id'>;
+export type NewTicketType = Pick<TicketType, 'name' | 'priceCents' | 'seatsAvailable'>;
+
+/** A new event: its price and seat totals come from its ticket types. */
+export type NewEvent = Omit<Event, 'id' | 'priceCents' | 'seatsAvailable' | 'ticketTypes'> & {
+  ticketTypes: NewTicketType[];
+};
 
 /** Editable details of an event (seats change through dedicated operations). */
 export type EventChanges = Partial<
   Pick<
     Event,
-    'code' | 'name' | 'venue' | 'category' | 'startsAt' | 'priceCents' | 'description' | 'imageUrl' | 'city' | 'endsAt'
+    'code' | 'name' | 'venue' | 'category' | 'startsAt' | 'description' | 'imageUrl' | 'city' | 'endsAt'
   >
 > & { updatedAt: string };
 
@@ -18,7 +23,6 @@ const CHANGE_COLUMNS: Record<keyof EventChanges, string> = {
   venue: 'venue',
   category: 'category',
   startsAt: 'starts_at',
-  priceCents: 'price_cents',
   description: 'description',
   imageUrl: 'image_url',
   city: 'city',
@@ -64,13 +68,34 @@ export interface EventRepository {
   create(event: NewEvent): Event;
   update(id: number, changes: EventChanges): Event | undefined;
   delete(id: number): boolean;
+  findTicketType(id: number): TicketType | undefined;
+  addTicketType(eventId: number, type: NewTicketType): TicketType;
+  updateTicketType(id: number, changes: Partial<Pick<TicketType, 'name' | 'priceCents'>>): void;
   /**
-   * Atomically takes `count` seats if at least that many are left.
+   * Atomically takes `count` seats of a ticket type if at least that many are left.
    * Returns false (and changes nothing) when there aren't enough seats.
    */
-  reserveSeats(id: number, count: number): boolean;
-  /** Adds `count` seats back (cancellation) or on top (admin). Returns false if the event is missing. */
-  increaseSeats(id: number, count: number): boolean;
+  reserveSeats(ticketTypeId: number, count: number): boolean;
+  /** Adds `count` seats back (cancellation) or on top (admin). Returns false if the type is missing. */
+  increaseSeats(ticketTypeId: number, count: number): boolean;
+}
+
+interface TicketTypeRow {
+  id: number;
+  event_id: number;
+  name: string;
+  price_cents: number;
+  seats_available: number;
+}
+
+function toTicketType(row: TicketTypeRow): TicketType {
+  return {
+    id: row.id,
+    eventId: row.event_id,
+    name: row.name,
+    priceCents: row.price_cents,
+    seatsAvailable: row.seats_available,
+  };
 }
 
 interface EventRow {
@@ -92,7 +117,7 @@ interface EventRow {
   updated_at: string;
 }
 
-export function toEvent(row: EventRow): Event {
+export function toEvent(row: EventRow, ticketTypes: TicketType[] = []): Event {
   return {
     id: row.id,
     code: row.code,
@@ -102,6 +127,7 @@ export function toEvent(row: EventRow): Event {
     startsAt: row.starts_at,
     priceCents: row.price_cents,
     seatsAvailable: row.seats_available,
+    ticketTypes,
     description: row.description,
     imageUrl: row.image_url,
     city: row.city,
@@ -115,21 +141,39 @@ export function toEvent(row: EventRow): Event {
 export class SqliteEventRepository implements EventRepository {
   constructor(private readonly db: Database) {}
 
+  /** Attaches each event's ticket types, loaded in one query. */
+  private withTicketTypes(rows: EventRow[]): Event[] {
+    if (rows.length === 0) return [];
+    const placeholders = rows.map(() => '?').join(', ');
+    const typeRows = this.db
+      .prepare(
+        `SELECT * FROM ticket_types WHERE event_id IN (${placeholders}) ORDER BY price_cents ASC, position ASC, id ASC`,
+      )
+      .all(...rows.map((row) => row.id)) as unknown as TicketTypeRow[];
+    const byEvent = new Map<number, TicketType[]>();
+    for (const typeRow of typeRows) {
+      const list = byEvent.get(typeRow.event_id) ?? [];
+      list.push(toTicketType(typeRow));
+      byEvent.set(typeRow.event_id, list);
+    }
+    return rows.map((row) => toEvent(row, byEvent.get(row.id) ?? []));
+  }
+
+  private findOne(where: string, value: string | number): Event | undefined {
+    const row = this.db.prepare(`SELECT * FROM events WHERE ${where} = ?`).get(value) as EventRow | undefined;
+    return row ? this.withTicketTypes([row])[0] : undefined;
+  }
+
   findById(id: number): Event | undefined {
-    const row = this.db.prepare('SELECT * FROM events WHERE id = ?').get(id) as EventRow | undefined;
-    return row ? toEvent(row) : undefined;
+    return this.findOne('id', id);
   }
 
   findByCode(code: string): Event | undefined {
-    const row = this.db.prepare('SELECT * FROM events WHERE code = ?').get(code) as
-      | EventRow
-      | undefined;
-    return row ? toEvent(row) : undefined;
+    return this.findOne('code', code);
   }
 
   findBySourceUrl(url: string): Event | undefined {
-    const row = this.db.prepare('SELECT * FROM events WHERE source_url = ?').get(url) as EventRow | undefined;
-    return row ? toEvent(row) : undefined;
+    return this.findOne('source_url', url);
   }
 
   upcomingCities(nowIso: string): CityCount[] {
@@ -185,10 +229,19 @@ export class SqliteEventRepository implements EventRepository {
     const rows = this.db
       .prepare(`SELECT * FROM events WHERE ${clauses.join(' AND ')} ORDER BY starts_at ASC, id ASC`)
       .all(...params) as unknown as EventRow[];
-    return rows.map(toEvent);
+    return this.withTicketTypes(rows);
   }
 
   create(event: NewEvent): Event {
+    return inTransaction(this.db, () => {
+      const id = this.insertEvent(event);
+      event.ticketTypes.forEach((type, position) => this.insertTicketType(id, type, position));
+      this.syncTotals(id);
+      return this.findById(id) as Event;
+    });
+  }
+
+  private insertEvent(event: NewEvent): number {
     const result = this.db
       .prepare(
         `INSERT INTO events
@@ -202,8 +255,8 @@ export class SqliteEventRepository implements EventRepository {
         event.venue,
         event.category,
         event.startsAt,
-        event.priceCents,
-        event.seatsAvailable,
+        Math.min(...event.ticketTypes.map((type) => type.priceCents)),
+        event.ticketTypes.reduce((sum, type) => sum + type.seatsAvailable, 0),
         event.description,
         event.imageUrl,
         event.city,
@@ -213,7 +266,55 @@ export class SqliteEventRepository implements EventRepository {
         event.createdAt,
         event.updatedAt,
       );
-    return { id: Number(result.lastInsertRowid), ...event };
+    return Number(result.lastInsertRowid);
+  }
+
+  private insertTicketType(eventId: number, type: NewTicketType, position: number): TicketType {
+    const result = this.db
+      .prepare(
+        'INSERT INTO ticket_types (event_id, name, price_cents, seats_available, position) VALUES (?, ?, ?, ?, ?)',
+      )
+      .run(eventId, type.name, type.priceCents, type.seatsAvailable, position);
+    return { id: Number(result.lastInsertRowid), eventId, ...type };
+  }
+
+  /** Recomputes the event's cheapest price and seats left from its ticket types. */
+  private syncTotals(eventId: number): void {
+    this.db
+      .prepare(
+        `UPDATE events
+            SET price_cents = COALESCE((SELECT MIN(price_cents) FROM ticket_types WHERE event_id = ?), price_cents),
+                seats_available = COALESCE((SELECT SUM(seats_available) FROM ticket_types WHERE event_id = ?), 0)
+          WHERE id = ?`,
+      )
+      .run(eventId, eventId, eventId);
+  }
+
+  findTicketType(id: number): TicketType | undefined {
+    const row = this.db.prepare('SELECT * FROM ticket_types WHERE id = ?').get(id) as TicketTypeRow | undefined;
+    return row ? toTicketType(row) : undefined;
+  }
+
+  addTicketType(eventId: number, type: NewTicketType): TicketType {
+    return inTransaction(this.db, () => {
+      const { next } = this.db
+        .prepare('SELECT COALESCE(MAX(position), -1) + 1 AS next FROM ticket_types WHERE event_id = ?')
+        .get(eventId) as { next: number };
+      const created = this.insertTicketType(eventId, type, next);
+      this.syncTotals(eventId);
+      return created;
+    });
+  }
+
+  updateTicketType(id: number, changes: Partial<Pick<TicketType, 'name' | 'priceCents'>>): void {
+    inTransaction(this.db, () => {
+      const type = this.findTicketType(id);
+      if (!type) return;
+      this.db
+        .prepare('UPDATE ticket_types SET name = ?, price_cents = ? WHERE id = ?')
+        .run(changes.name ?? type.name, changes.priceCents ?? type.priceCents, id);
+      this.syncTotals(type.eventId);
+    });
   }
 
   update(id: number, changes: EventChanges): Event | undefined {
@@ -231,21 +332,27 @@ export class SqliteEventRepository implements EventRepository {
     return this.db.prepare('DELETE FROM events WHERE id = ?').run(id).changes > 0;
   }
 
-  reserveSeats(id: number, count: number): boolean {
-    // The WHERE clause makes check-and-decrement a single atomic statement,
-    // so concurrent bookings can never oversell.
-    const result = this.db
-      .prepare(
-        'UPDATE events SET seats_available = seats_available - ? WHERE id = ? AND seats_available >= ?',
-      )
-      .run(count, id, count);
-    return result.changes > 0;
+  reserveSeats(ticketTypeId: number, count: number): boolean {
+    return inTransaction(this.db, () => {
+      // The WHERE clause makes check-and-decrement a single atomic statement,
+      // so concurrent bookings can never oversell.
+      const result = this.db
+        .prepare('UPDATE ticket_types SET seats_available = seats_available - ? WHERE id = ? AND seats_available >= ?')
+        .run(count, ticketTypeId, count);
+      if (result.changes === 0) return false;
+      this.syncTotals((this.findTicketType(ticketTypeId) as TicketType).eventId);
+      return true;
+    });
   }
 
-  increaseSeats(id: number, count: number): boolean {
-    const result = this.db
-      .prepare('UPDATE events SET seats_available = seats_available + ? WHERE id = ?')
-      .run(count, id);
-    return result.changes > 0;
+  increaseSeats(ticketTypeId: number, count: number): boolean {
+    return inTransaction(this.db, () => {
+      const result = this.db
+        .prepare('UPDATE ticket_types SET seats_available = seats_available + ? WHERE id = ?')
+        .run(count, ticketTypeId);
+      if (result.changes === 0) return false;
+      this.syncTotals((this.findTicketType(ticketTypeId) as TicketType).eventId);
+      return true;
+    });
   }
 }

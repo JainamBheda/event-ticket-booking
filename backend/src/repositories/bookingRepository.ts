@@ -12,6 +12,8 @@ export interface BookingRepository {
   findByUser(userId: number): BookingWithEvent[];
   /** Confirmed (not cancelled) bookings for an event. */
   findConfirmedByEvent(eventId: number): BookingWithEvent[];
+  /** How many tickets the user holds for the event in confirmed bookings. */
+  ticketsHeldBy(userId: number, eventId: number): number;
   /** Cancels a confirmed booking. Returns false if it was not confirmed (e.g. already cancelled). */
   markCancelled(id: number, cancelledAt: string): boolean;
 }
@@ -20,6 +22,8 @@ interface BookingRow {
   id: number;
   user_id: number;
   event_id: number;
+  ticket_type_id: number | null;
+  ticket_type_name: string | null;
   tickets: number;
   unit_price_cents: number;
   total_price_cents: number;
@@ -49,6 +53,8 @@ function toBookingWithEvent(row: BookingRow): BookingWithEvent {
     id: row.id,
     userId: row.user_id,
     eventId: row.event_id,
+    ticketTypeId: row.ticket_type_id,
+    ticketTypeName: row.ticket_type_name,
     tickets: row.tickets,
     unitPriceCents: row.unit_price_cents,
     totalPriceCents: row.total_price_cents,
@@ -73,12 +79,15 @@ export class SqliteBookingRepository implements BookingRepository {
     const result = this.db
       .prepare(
         `INSERT INTO bookings
-           (user_id, event_id, tickets, unit_price_cents, total_price_cents, status, booked_at, cancelled_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+           (user_id, event_id, ticket_type_id, ticket_type_name, tickets, unit_price_cents, total_price_cents,
+            status, booked_at, cancelled_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         booking.userId,
         booking.eventId,
+        booking.ticketTypeId,
+        booking.ticketTypeName,
         booking.tickets,
         booking.unitPriceCents,
         booking.totalPriceCents,
@@ -108,6 +117,15 @@ export class SqliteBookingRepository implements BookingRepository {
       .prepare(`${SELECT_WITH_EVENT} WHERE b.event_id = ? AND b.status = 'confirmed' ORDER BY b.id`)
       .all(eventId) as unknown as BookingRow[];
     return rows.map(toBookingWithEvent);
+  }
+
+  ticketsHeldBy(userId: number, eventId: number): number {
+    const row = this.db
+      .prepare(
+        "SELECT COALESCE(SUM(tickets), 0) AS tickets FROM bookings WHERE user_id = ? AND event_id = ? AND status = 'confirmed'",
+      )
+      .get(userId, eventId) as { tickets: number };
+    return row.tickets;
   }
 
   markCancelled(id: number, cancelledAt: string): boolean {

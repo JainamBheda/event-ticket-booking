@@ -77,6 +77,8 @@ export function presentBooking(booking: BookingDetails) {
     id: booking.id,
     userId: booking.userId,
     eventId: booking.eventId,
+    ticketType:
+      booking.ticketTypeId !== null ? { id: booking.ticketTypeId, name: booking.ticketTypeName ?? 'General' } : null,
     tickets: booking.tickets,
     unitPrice: fromCents(booking.unitPriceCents),
     totalPrice: fromCents(booking.totalPriceCents),
@@ -99,6 +101,12 @@ export function presentEvent(event: Event) {
     startsAt: event.startsAt,
     price: fromCents(event.priceCents),
     seatsAvailable: event.seatsAvailable,
+    ticketTypes: event.ticketTypes.map((type) => ({
+      id: type.id,
+      name: type.name,
+      price: fromCents(type.priceCents),
+      seatsAvailable: type.seatsAvailable,
+    })),
     description: event.description,
     imageUrl: event.imageUrl,
     city: event.city,

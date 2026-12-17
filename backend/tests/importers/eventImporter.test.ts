@@ -111,6 +111,48 @@ describe('importEvents', () => {
     expect(saved.seatsAvailable).toBeLessThanOrEqual(400);
   });
 
+  it("turns the listing's named prices into ticket types sharing the demo seats", async () => {
+    const tiers = {
+      '@type': 'AggregateOffer',
+      offers: [
+        { '@type': 'Offer', name: 'Diamond', price: 800, priceCurrency: 'INR' },
+        { '@type': 'Offer', name: 'Silver', price: 300, priceCurrency: 'INR' },
+        { '@type': 'Offer', name: 'Gold ', price: 499, priceCurrency: 'INR' },
+      ],
+    };
+    pages.set(`${ORIGIN}/music-in-mumbai`, jsonLd(event('a')));
+    pages.set(`${ORIGIN}/events/a`, jsonLd(event('a', { offers: tiers })));
+
+    await run();
+
+    const [saved] = allEvents();
+    expect(saved.ticketTypes.map((type) => [type.name, type.priceCents])).toEqual([
+      ['Silver', 30000],
+      ['Gold', 49900],
+      ['Diamond', 80000],
+    ]);
+    const seats = saved.ticketTypes.map((type) => type.seatsAvailable);
+    expect(seats[0]).toBeGreaterThan(seats[2]);
+    expect(seats.reduce((sum, count) => sum + count, 0)).toBe(saved.seatsAvailable);
+    expect(saved.priceCents).toBe(30000);
+
+    // A later import follows price changes and adds new types, keeping the seats.
+    pages.set(
+      `${ORIGIN}/events/a`,
+      jsonLd(event('a', { offers: { ...tiers, offers: [...tiers.offers.slice(1), { '@type': 'Offer', name: 'Diamond', price: 900, priceCurrency: 'INR' }, { '@type': 'Offer', name: 'Platinum', price: 1500, priceCurrency: 'INR' }] } })),
+    );
+    await run();
+
+    const [again] = allEvents();
+    expect(again.ticketTypes.map((type) => [type.name, type.priceCents])).toEqual([
+      ['Silver', 30000],
+      ['Gold', 49900],
+      ['Diamond', 90000],
+      ['Platinum', 150000],
+    ]);
+    expect(again.ticketTypes[2].seatsAvailable).toBe(seats[2]);
+  });
+
   it('waits between requests and reads robots.txt first', async () => {
     pages.set(`${ORIGIN}/music-in-mumbai`, jsonLd(event('a'), event('b')));
 

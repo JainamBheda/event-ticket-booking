@@ -58,15 +58,15 @@ export function createEventRouter(
 
   router.post('/:id/book', (req, res) => {
     const eventId = parseId(req.params.id, 'Event id');
-    const { tickets } = parseOrThrow(bookTicketsSchema, req.body ?? {});
-    const booking = bookingService.book(currentUser(req).id, eventId, tickets);
+    const { tickets, ticketTypeId } = parseOrThrow(bookTicketsSchema, req.body ?? {});
+    const booking = bookingService.book(currentUser(req).id, eventId, tickets, ticketTypeId);
     res.status(201).json({ booking: presentBooking(booking) });
   });
 
   router.post('/:id/add-seats', requireAdmin, (req, res) => {
     const eventId = parseId(req.params.id, 'Event id');
-    const { seats } = parseOrThrow(addSeatsSchema, req.body ?? {});
-    res.json({ event: presentEvent(eventService.addSeats(eventId, seats)) });
+    const { seats, ticketTypeId } = parseOrThrow(addSeatsSchema, req.body ?? {});
+    res.json({ event: presentEvent(eventService.addSeats(eventId, seats, ticketTypeId)) });
   });
 
   return router;

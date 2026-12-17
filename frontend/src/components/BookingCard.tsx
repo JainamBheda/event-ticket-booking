@@ -58,7 +58,8 @@ export function BookingCard({ booking, onCancel }: BookingCardProps) {
             </li>
             <li className="flex items-center gap-2">
               <TicketIcon className="text-ink-400" />
-              {booking.tickets} ticket{booking.tickets === 1 ? '' : 's'} x {formatPrice(booking.unitPrice)}
+              {booking.tickets} {booking.ticketType && booking.ticketType.name !== 'General' ? `${booking.ticketType.name} ` : ''}
+              ticket{booking.tickets === 1 ? '' : 's'} x {formatPrice(booking.unitPrice)}
             </li>
           </ul>
           <p className="text-xs text-ink-400">

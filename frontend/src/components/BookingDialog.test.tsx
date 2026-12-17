@@ -62,12 +62,12 @@ describe('BookingDialog', () => {
   });
 
   it('confirms the chosen number of tickets', async () => {
-    const { onConfirm } = setup();
+    const { event, onConfirm } = setup();
 
     await userEvent.click(screen.getByRole('button', { name: /add a ticket/i }));
     await userEvent.click(screen.getByRole('button', { name: /confirm booking/i }));
 
-    expect(onConfirm).toHaveBeenCalledWith(2);
+    expect(onConfirm).toHaveBeenCalledWith(2, event.ticketTypes[0].id);
   });
 
   it('shows the server error if the booking fails', async () => {
@@ -104,5 +104,62 @@ describe('BookingDialog', () => {
 
     expect(screen.queryByTestId('wallet-balance-before')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /confirm booking/i })).toBeEnabled();
+  });
+
+  describe('ticket types', () => {
+    const tiers = makeEvent({
+      name: 'Arena Show',
+      price: 500,
+      seatsAvailable: 32,
+      ticketTypes: [
+        { id: 1, name: 'Silver', price: 500, seatsAvailable: 0 },
+        { id: 2, name: 'Gold', price: 1200, seatsAvailable: 30 },
+        { id: 3, name: 'Diamond', price: 4000, seatsAvailable: 2 },
+      ],
+    });
+
+    function renderTiers(onConfirm = vi.fn().mockResolvedValue(undefined)) {
+      render(
+        <MemoryRouter>
+          <BookingDialog event={tiers} walletBalance={100_000} onConfirm={onConfirm} onClose={vi.fn()} />
+        </MemoryRouter>,
+      );
+      return onConfirm;
+    }
+
+    it('starts on the first type with seats, with sold-out types disabled', () => {
+      renderTiers();
+
+      expect(screen.getByRole('radio', { name: /silver/i })).toBeDisabled();
+      expect(screen.getByRole('radio', { name: /gold/i })).toBeChecked();
+      expect(screen.getByTestId('booking-total')).toHaveTextContent('₹1,200');
+    });
+
+    it("prices the chosen type, keeps the count within its seats and books it", async () => {
+      const onConfirm = renderTiers();
+      const add = screen.getByRole('button', { name: /add a ticket/i });
+      for (let i = 0; i < 3; i += 1) await userEvent.click(add);
+
+      await userEvent.click(screen.getByRole('radio', { name: /diamond/i }));
+
+      expect(screen.getByLabelText(/number of tickets/i)).toHaveValue(2);
+      expect(screen.getByTestId('booking-total')).toHaveTextContent('₹8,000');
+      await userEvent.click(screen.getByRole('button', { name: /confirm booking/i }));
+      expect(onConfirm).toHaveBeenCalledWith(2, 3);
+    });
+  });
+
+  it('allows at most 10 tickets in one booking', async () => {
+    setup(50);
+    const input = screen.getByLabelText(/number of tickets/i);
+
+    await userEvent.clear(input);
+    await userEvent.type(input, '11');
+
+    expect(screen.getByText(/at most 10 tickets at a time/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /confirm booking/i })).toBeDisabled();
+    await userEvent.clear(input);
+    await userEvent.type(input, '10');
+    expect(screen.getByRole('button', { name: /add a ticket/i })).toBeDisabled();
   });
 });

@@ -1,16 +1,23 @@
 import type { Clock } from '../clock';
 import type { TransactionRunner } from '../db/transaction';
-import { isCancellable, summariseEvent, type BookingDetails, type BookingWithEvent } from '../domain/booking';
-import { hasStarted, type Event } from '../domain/event';
+import {
+  isCancellable,
+  MAX_TICKETS_PER_CUSTOMER,
+  summariseEvent,
+  type BookingDetails,
+  type BookingWithEvent,
+} from '../domain/booking';
+import { hasStarted, type Event, type TicketType } from '../domain/event';
 import { ConflictError, ForbiddenError, NotFoundError } from '../errors';
 import type { BookingRepository } from '../repositories/bookingRepository';
 import type { EventRepository } from '../repositories/eventRepository';
-import { eventNotFound, type EventDeletionHook } from './eventService';
+import { eventNotFound, pickTicketType, type EventDeletionHook } from './eventService';
 import type { Payments } from './payments';
 
 /**
  * Booking rules:
- * - tickets must not exceed the seats available, and failed requests change nothing;
+ * - tickets are of one ticket type and must not exceed that type's seats; failed requests change nothing;
+ * - at most 10 tickets per booking, and per customer per event across bookings;
  * - events that have started can't be booked;
  * - the price is copied at booking time: total = ticket price x tickets;
  * - the total is paid up front (wallet); cancelling refunds it.
@@ -25,26 +32,31 @@ export class BookingService implements EventDeletionHook {
   ) {}
 
   /**
-   * Books `tickets` (a whole number >= 1, validated at the HTTP boundary) for a user and charges
-   * the total. Seats, booking and payment are one transaction: if payment fails, nothing changes.
+   * Books `tickets` (1..10, validated at the HTTP boundary) of a ticket type for a user and charges the
+   * total. The type can be left out when the event has only one. Seats, booking and payment are one
+   * transaction: if payment fails, nothing changes.
    */
-  book(userId: number, eventId: number, tickets: number): BookingDetails {
+  book(userId: number, eventId: number, tickets: number, ticketTypeId?: number): BookingDetails {
     return this.transaction(() => {
       const now = this.clock.now();
       const event = this.events.findById(eventId);
       if (!event) throw eventNotFound();
-      this.assertBookable(event, tickets, now);
+      const type = pickTicketType(event, ticketTypeId, 'Choose a ticket type (ticketTypeId) for this event');
+      this.assertBookable(event, type, tickets, now);
+      this.assertWithinCustomerLimit(userId, eventId, tickets);
 
-      if (!this.events.reserveSeats(eventId, tickets)) {
-        throw insufficientSeats(event.seatsAvailable);
+      if (!this.events.reserveSeats(type.id, tickets)) {
+        throw insufficientSeats(event, type);
       }
 
-      const totalPriceCents = event.priceCents * tickets;
+      const totalPriceCents = type.priceCents * tickets;
       const booking = this.bookings.create({
         userId,
         eventId,
+        ticketTypeId: type.id,
+        ticketTypeName: type.name,
         tickets,
-        unitPriceCents: event.priceCents,
+        unitPriceCents: type.priceCents,
         totalPriceCents,
         status: 'confirmed',
         bookedAt: now.toISOString(),
@@ -54,7 +66,7 @@ export class BookingService implements EventDeletionHook {
         userId,
         bookingId: booking.id,
         amountCents: totalPriceCents,
-        description: `Payment for ${tickets} x ${event.name} (${event.code})`,
+        description: `Payment for ${tickets} x ${event.name}${typeLabel(event, type)} (${event.code})`,
       });
       return this.withCancellability({ ...booking, event: summariseEvent(event) }, now);
     });
@@ -89,7 +101,8 @@ export class BookingService implements EventDeletionHook {
 
       // Conditional update: a concurrent cancel of the same booking can only succeed once.
       if (!this.bookings.markCancelled(bookingId, now.toISOString())) throw alreadyCancelled();
-      this.events.increaseSeats(booking.eventId, booking.tickets);
+      const ticketTypeId = booking.ticketTypeId ?? this.events.findById(booking.eventId)?.ticketTypes[0]?.id;
+      if (ticketTypeId !== undefined) this.events.increaseSeats(ticketTypeId, booking.tickets);
       const refundedCents = this.payments.refundBooking({
         userId: booking.userId,
         bookingId,
@@ -116,7 +129,7 @@ export class BookingService implements EventDeletionHook {
     }
   }
 
-  private assertBookable(event: Event, tickets: number, now: Date): void {
+  private assertBookable(event: Event, type: TicketType, tickets: number, now: Date): void {
     if (hasStarted(event, now)) {
       throw new ConflictError(
         'This event has already started and can no longer be booked',
@@ -126,9 +139,26 @@ export class BookingService implements EventDeletionHook {
     if (event.seatsAvailable === 0) {
       throw new ConflictError('This event is sold out', 'SOLD_OUT');
     }
-    if (tickets > event.seatsAvailable) {
-      throw insufficientSeats(event.seatsAvailable);
+    if (type.seatsAvailable === 0) {
+      throw new ConflictError(`${type.name} tickets are sold out`, 'SOLD_OUT');
     }
+    if (tickets > type.seatsAvailable) {
+      throw insufficientSeats(event, type);
+    }
+  }
+
+  /** Stops one customer buying up an event: at most 10 tickets each, across all their bookings. */
+  private assertWithinCustomerLimit(userId: number, eventId: number, tickets: number): void {
+    const held = this.bookings.ticketsHeldBy(userId, eventId);
+    if (held + tickets <= MAX_TICKETS_PER_CUSTOMER) return;
+    const left = MAX_TICKETS_PER_CUSTOMER - held;
+    throw new ConflictError(
+      left <= 0
+        ? `You already have the maximum of ${MAX_TICKETS_PER_CUSTOMER} tickets for this event`
+        : `You can have at most ${MAX_TICKETS_PER_CUSTOMER} tickets for this event. You already have ${held}, ` +
+            `so you can book ${left} more.`,
+      'TICKET_LIMIT_REACHED',
+    );
   }
 
   private withCancellability(booking: BookingWithEvent, now: Date): BookingDetails {
@@ -140,10 +170,14 @@ function alreadyCancelled(): ConflictError {
   return new ConflictError('This booking has already been cancelled', 'BOOKING_ALREADY_CANCELLED');
 }
 
-function insufficientSeats(available: number): ConflictError {
+/** " - Gold" when the event has several ticket types, so ledger entries say which one was bought. */
+function typeLabel(event: Event, type: TicketType): string {
+  return event.ticketTypes.length > 1 ? ` - ${type.name}` : '';
+}
+
+function insufficientSeats(event: Event, type: TicketType): ConflictError {
+  const available = type.seatsAvailable;
   const seats = available === 1 ? '1 seat is' : `${available} seats are`;
-  return new ConflictError(
-    `Not enough seats: only ${seats} available for this event`,
-    'INSUFFICIENT_SEATS',
-  );
+  const what = event.ticketTypes.length > 1 ? `${type.name} tickets` : 'this event';
+  return new ConflictError(`Not enough seats: only ${seats} available for ${what}`, 'INSUFFICIENT_SEATS');
 }

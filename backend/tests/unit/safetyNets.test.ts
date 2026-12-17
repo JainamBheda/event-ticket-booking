@@ -67,6 +67,7 @@ describe('BookingService with test doubles', () => {
     startsAt: '2030-06-01T10:00:00.000Z',
     priceCents: 1000,
     seatsAvailable: 5,
+    ticketTypes: [{ id: 11, eventId: 1, name: 'General', priceCents: 1000, seatsAvailable: 5 }],
     description: null,
     imageUrl: null,
     city: null,
@@ -82,7 +83,7 @@ describe('BookingService with test doubles', () => {
       // Simulates a concurrent booking winning the atomic UPDATE.
       reserveSeats: () => false,
     } as unknown as EventRepository;
-    const bookings = { create: vi.fn() } as unknown as BookingRepository;
+    const bookings = { create: vi.fn(), ticketsHeldBy: () => 0 } as unknown as BookingRepository;
     const payments = fakePayments();
     const service = new BookingService(events, bookings, payments, (work) => work(), new TestClock());
 
@@ -96,6 +97,8 @@ describe('BookingService with test doubles', () => {
       id: 3,
       userId: 7,
       eventId: event.id,
+      ticketTypeId: 11,
+      ticketTypeName: 'General',
       tickets: 2,
       unitPriceCents: 1000,
       totalPriceCents: 2000,

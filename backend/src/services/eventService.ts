@@ -1,9 +1,9 @@
 import type { Clock } from '../clock';
 import { isUniqueConstraintError } from '../db/sqliteErrors';
 import type { TransactionRunner } from '../db/transaction';
-import type { Event } from '../domain/event';
+import { MAX_TICKET_TYPES, type Event, type TicketType } from '../domain/event';
 import { ConflictError, NotFoundError, ValidationError } from '../errors';
-import type { CreateEventInput, UpdateEventInput } from '../http/validation/eventSchemas';
+import type { CreateEventInput, TicketTypeChange, UpdateEventInput } from '../http/validation/eventSchemas';
 import type { CityCount, EventRepository, EventSearchCriteria } from '../repositories/eventRepository';
 
 /**
@@ -54,23 +54,30 @@ export class EventService {
     );
   }
 
+  /** Updates details and ticket types together: if any part is refused, nothing changes. */
   update(id: number, changes: UpdateEventInput): Event {
-    const existing = this.getOrThrow(id);
-    if (changes.startsAt !== undefined) this.assertStartsInFuture(changes.startsAt);
-    this.assertEndsAfterStart(
-      changes.startsAt ?? existing.startsAt,
-      changes.endsAt === undefined ? existing.endsAt : changes.endsAt,
-    );
-    if (changes.code !== undefined) this.assertCodeAvailable(changes.code, id);
+    return this.transaction(() => {
+      const existing = this.getOrThrow(id);
+      if (changes.startsAt !== undefined) this.assertStartsInFuture(changes.startsAt);
+      this.assertEndsAfterStart(
+        changes.startsAt ?? existing.startsAt,
+        changes.endsAt === undefined ? existing.endsAt : changes.endsAt,
+      );
+      if (changes.code !== undefined) this.assertCodeAvailable(changes.code, id);
 
-    const updatedAt = this.clock.now().toISOString();
-    const codeAfterUpdate = changes.code ?? existing.code;
-    const updated = this.withUniqueCodeGuard(codeAfterUpdate, () =>
-      this.events.update(id, { ...changes, updatedAt }),
-    );
-    // The event can only vanish here if it was deleted concurrently.
-    if (!updated) throw eventNotFound();
-    return updated;
+      const { priceCents, ticketTypes, ...details } = changes;
+      if (priceCents !== undefined) this.repriceOnlyTicketType(existing, priceCents);
+      if (ticketTypes) this.applyTicketTypeChanges(existing, ticketTypes);
+
+      const updatedAt = this.clock.now().toISOString();
+      const codeAfterUpdate = changes.code ?? existing.code;
+      const updated = this.withUniqueCodeGuard(codeAfterUpdate, () =>
+        this.events.update(id, { ...details, updatedAt }),
+      );
+      // The event can only vanish here if it was deleted concurrently.
+      if (!updated) throw eventNotFound();
+      return updated;
+    });
   }
 
   /** Deletes an event (its bookings go with it) after running the deletion hooks, atomically. */
@@ -82,10 +89,58 @@ export class EventService {
     });
   }
 
-  /** Adds `seats` (a whole number >= 1) to an event, e.g. when a bigger venue is opened up. */
-  addSeats(id: number, seats: number): Event {
-    if (!this.events.increaseSeats(id, seats)) throw eventNotFound();
+  /**
+   * Adds `seats` (a whole number >= 1) to one of the event's ticket types, e.g. when a bigger venue is
+   * opened up. The type can be left out when the event has only one.
+   */
+  addSeats(id: number, seats: number, ticketTypeId?: number): Event {
+    const event = this.getOrThrow(id);
+    const type = pickTicketType(event, ticketTypeId, 'Choose which ticket type gets the seats (ticketTypeId)');
+    if (!this.events.increaseSeats(type.id, seats)) throw eventNotFound();
     return this.getOrThrow(id);
+  }
+
+  /** `price` on its own is a shortcut for events with a single ticket type. */
+  private repriceOnlyTicketType(event: Event, priceCents: number): void {
+    if (event.ticketTypes.length !== 1) {
+      const message = 'This event has several ticket types: change their prices under ticketTypes';
+      throw new ValidationError(message, [{ field: 'price', message }]);
+    }
+    this.events.updateTicketType(event.ticketTypes[0].id, { priceCents });
+  }
+
+  private applyTicketTypeChanges(event: Event, changes: TicketTypeChange[]): void {
+    const names = new Map(event.ticketTypes.map((type) => [type.id, type.name]));
+    for (const change of changes) {
+      if (change.id !== undefined && !names.has(change.id)) {
+        const message = `Ticket type ${change.id} does not belong to this event`;
+        throw new ValidationError(message, [{ field: 'ticketTypes', message }]);
+      }
+    }
+    const added = changes.filter((change) => change.id === undefined);
+    for (const change of changes) if (change.id !== undefined) names.set(change.id, change.name);
+    const finalNames = [...names.values(), ...added.map((change) => change.name)];
+
+    if (finalNames.length > MAX_TICKET_TYPES) {
+      const message = `An event can have at most ${MAX_TICKET_TYPES} ticket types`;
+      throw new ValidationError(message, [{ field: 'ticketTypes', message }]);
+    }
+    if (new Set(finalNames.map((name) => name.toLowerCase())).size !== finalNames.length) {
+      const message = 'Each ticket type needs a different name';
+      throw new ValidationError(message, [{ field: 'ticketTypes', message }]);
+    }
+
+    for (const change of changes) {
+      if (change.id !== undefined) {
+        this.events.updateTicketType(change.id, { name: change.name, priceCents: change.priceCents });
+      } else {
+        this.events.addTicketType(event.id, {
+          name: change.name,
+          priceCents: change.priceCents,
+          seatsAvailable: change.seatsAvailable ?? 0,
+        });
+      }
+    }
   }
 
   private getOrThrow(id: number): Event {
@@ -123,6 +178,20 @@ export class EventService {
       throw error;
     }
   }
+}
+
+/**
+ * The ticket type with `ticketTypeId`, or the event's only type when the id is left out.
+ * Throws 400 when the id is needed (several types) and 404 when it isn't one of the event's.
+ */
+export function pickTicketType(event: Event, ticketTypeId: number | undefined, whenMissing: string): TicketType {
+  if (ticketTypeId === undefined) {
+    if (event.ticketTypes.length === 1) return event.ticketTypes[0];
+    throw new ValidationError(whenMissing, [{ field: 'ticketTypeId', message: whenMissing }], 'TICKET_TYPE_REQUIRED');
+  }
+  const type = event.ticketTypes.find((candidate) => candidate.id === ticketTypeId);
+  if (!type) throw new NotFoundError('That ticket type is not available for this event', 'TICKET_TYPE_NOT_FOUND');
+  return type;
 }
 
 export function eventNotFound(): NotFoundError {

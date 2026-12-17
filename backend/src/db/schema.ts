@@ -98,8 +98,39 @@ CREATE INDEX IF NOT EXISTS idx_events_city ON events (city COLLATE NOCASE);
 `;
 
 /**
+ * Version 4: ticket types (e.g. Silver / Gold / VIP), each with its own price and seats.
+ * - Every existing event gets one "General" type holding its price and seats.
+ * - events.price_cents and events.seats_available stay as totals kept in step with the types
+ *   (cheapest price, seats left across types), so listing and filtering by price stay simple.
+ * - Bookings record their type, and a copy of its name so history survives renames.
+ */
+const TICKET_TYPES_SCHEMA = `
+CREATE TABLE IF NOT EXISTS ticket_types (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  event_id        INTEGER NOT NULL REFERENCES events (id) ON DELETE CASCADE,
+  name            TEXT    NOT NULL,
+  price_cents     INTEGER NOT NULL CHECK (price_cents >= 0),
+  seats_available INTEGER NOT NULL CHECK (seats_available >= 0),
+  position        INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX IF NOT EXISTS idx_ticket_types_event_id ON ticket_types (event_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_ticket_types_event_name ON ticket_types (event_id, name COLLATE NOCASE);
+
+INSERT INTO ticket_types (event_id, name, price_cents, seats_available, position)
+  SELECT id, 'General', price_cents, seats_available, 0 FROM events;
+
+ALTER TABLE bookings ADD COLUMN ticket_type_id INTEGER REFERENCES ticket_types (id) ON DELETE SET NULL;
+ALTER TABLE bookings ADD COLUMN ticket_type_name TEXT;
+
+UPDATE bookings
+   SET ticket_type_id = (SELECT t.id FROM ticket_types t WHERE t.event_id = bookings.event_id),
+       ticket_type_name = 'General';
+`;
+
+/**
  * Ordered schema migrations. The database's `PRAGMA user_version` records how many have
  * been applied, so existing database files are upgraded in place on start-up.
  * Never edit a released migration - append a new one.
  */
-export const MIGRATIONS: readonly string[] = [BASE_SCHEMA, WALLET_SCHEMA, EVENT_DETAILS_SCHEMA];
+export const MIGRATIONS: readonly string[] = [BASE_SCHEMA, WALLET_SCHEMA, EVENT_DETAILS_SCHEMA, TICKET_TYPES_SCHEMA];

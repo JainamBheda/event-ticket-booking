@@ -5,12 +5,14 @@ import { Modal } from './Modal';
 
 interface AddSeatsDialogProps {
   event: EventItem;
-  onSubmit: (seats: number) => Promise<void>;
+  /** `ticketTypeId` says which ticket type gets the seats. */
+  onSubmit: (seats: number, ticketTypeId: number) => Promise<void>;
   onClose: () => void;
 }
 
-/** Admin action: add a whole number of seats (>= 1) to an event. */
+/** Admin action: add a whole number of seats (>= 1) to one of an event's ticket types. */
 export function AddSeatsDialog({ event, onSubmit, onClose }: AddSeatsDialogProps) {
+  const [typeId, setTypeId] = useState(event.ticketTypes[0].id);
   const [seatsText, setSeatsText] = useState('');
   const [fieldError, setFieldError] = useState<string>();
   const [error, setError] = useState<string | null>(null);
@@ -27,7 +29,7 @@ export function AddSeatsDialog({ event, onSubmit, onClose }: AddSeatsDialogProps
     setFieldError(undefined);
     setSubmitting(true);
     try {
-      await onSubmit(seats);
+      await onSubmit(seats, typeId);
     } catch (caught) {
       setError(errorMessage(caught));
       setSubmitting(false);
@@ -42,6 +44,25 @@ export function AddSeatsDialog({ event, onSubmit, onClose }: AddSeatsDialogProps
           {event.seatsAvailable === 1 ? ' is' : 's are'} available right now.
         </p>
         <FormError message={error} />
+        {event.ticketTypes.length > 1 && (
+          <div>
+            <label htmlFor="seats-ticket-type" className="label">
+              Ticket type
+            </label>
+            <select
+              id="seats-ticket-type"
+              className="input"
+              value={typeId}
+              onChange={(e) => setTypeId(Number(e.target.value))}
+            >
+              {event.ticketTypes.map((type) => (
+                <option key={type.id} value={type.id}>
+                  {type.name} ({type.seatsAvailable} left)
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         <div>
           <label htmlFor="seats-to-add" className="label">
             Seats to add

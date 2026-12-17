@@ -14,9 +14,10 @@ export function useBookTickets(onBooked?: () => void) {
   const { refresh: refreshWallet } = useWallet();
 
   return useCallback(
-    async (event: EventItem, tickets: number) => {
-      const booking = await eventsApi.book(event.id, tickets);
-      const booked = `Booked ${tickets} ticket${tickets === 1 ? '' : 's'} for ${event.name}.`;
+    async (event: EventItem, tickets: number, ticketTypeId?: number) => {
+      const booking = await eventsApi.book(event.id, tickets, ticketTypeId);
+      const kind = event.ticketTypes.length > 1 && booking.ticketType ? `${booking.ticketType.name} ` : '';
+      const booked = `Booked ${tickets} ${kind}ticket${tickets === 1 ? '' : 's'} for ${event.name}.`;
       toast.success(
         booking.totalPrice > 0
           ? `${booked} ${formatPrice(booking.totalPrice)} paid from your wallet.`

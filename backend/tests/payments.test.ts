@@ -263,9 +263,12 @@ describe('GET /api/admin/revenue.csv', () => {
   });
 
   it('includes the whole ledger, not only the recent entries shown on the page', async () => {
-    const event = await createEvent(ctx, admin.token, { price: 10, seatsAvailable: 100 });
+    // A customer can hold at most 10 tickets per event, so spread the 51 bookings over 6 events.
+    const events = await Promise.all(
+      Array.from({ length: 6 }, () => createEvent(ctx, admin.token, { price: 10, seatsAvailable: 100 })),
+    );
     const user = await registerUser(ctx, { fundWallet: 1000 });
-    for (let i = 0; i < 51; i += 1) await bookTickets(ctx, user.token, event.id, 1);
+    for (let i = 0; i < 51; i += 1) await bookTickets(ctx, user.token, events[i % events.length].id, 1);
 
     const page = await request(ctx.app).get('/api/admin/revenue').set(...bearer(admin.token));
     const lines = linesOf((await downloadCsv()).text);

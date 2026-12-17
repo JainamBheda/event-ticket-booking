@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import type { EventItem } from '../api/types';
+import { MAX_TICKETS_PER_BOOKING, type EventItem } from '../api/types';
 import { formatDateTime, formatMoney, formatPrice } from '../lib/format';
 import { errorMessage, FormError } from './FormError';
 import { CalendarIcon, MapPinIcon, MinusIcon, PlusIcon, WalletIcon } from './icons';
@@ -10,8 +10,8 @@ interface BookingDialogProps {
   event: EventItem;
   /** The user's wallet balance, or null while it is unknown (the server then decides). */
   walletBalance?: number | null;
-  /** Books the tickets; rejecting keeps the dialog open and shows the error. */
-  onConfirm: (tickets: number) => Promise<void>;
+  /** Books the tickets of the chosen type; rejecting keeps the dialog open and shows the error. */
+  onConfirm: (tickets: number, ticketTypeId: number) => Promise<void>;
   onClose: () => void;
 }
 
@@ -20,23 +20,30 @@ function seatsMessage(seats: number): string {
 }
 
 /**
- * Lets the user choose how many tickets to book, within 1..seats available, with a live total,
- * and pay for them from the wallet. Paying more than the wallet holds is blocked up front.
+ * Lets the user choose a ticket type (when there are several) and how many tickets to book - at least 1,
+ * at most the type's seats left and 10 per booking - with a live total, and pay for them from the wallet.
+ * Paying more than the wallet holds is blocked up front.
  */
 export function BookingDialog({ event, walletBalance = null, onConfirm, onClose }: BookingDialogProps) {
-  const maxTickets = event.seatsAvailable;
+  const [typeId, setTypeId] = useState(
+    () => (event.ticketTypes.find((type) => type.seatsAvailable > 0) ?? event.ticketTypes[0]).id,
+  );
   const [ticketsText, setTicketsText] = useState('1');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  const type = event.ticketTypes.find((candidate) => candidate.id === typeId) ?? event.ticketTypes[0];
+  const maxTickets = Math.min(type.seatsAvailable, MAX_TICKETS_PER_BOOKING);
   const tickets = Number(ticketsText);
   const validationMessage = !Number.isInteger(tickets) || tickets < 1
     ? 'Choose at least 1 ticket'
-    : tickets > maxTickets
-      ? seatsMessage(maxTickets)
-      : null;
+    : tickets > type.seatsAvailable
+      ? seatsMessage(type.seatsAvailable)
+      : tickets > MAX_TICKETS_PER_BOOKING
+        ? `You can book at most ${MAX_TICKETS_PER_BOOKING} tickets at a time`
+        : null;
   // Work in paise so e.g. 3 x 19.99 shows exactly 59.97.
-  const totalPaise = validationMessage ? 0 : Math.round(event.price * 100) * tickets;
+  const totalPaise = validationMessage ? 0 : Math.round(type.price * 100) * tickets;
   const total = totalPaise / 100;
   const balancePaise = walletBalance === null ? null : Math.round(walletBalance * 100);
   const shortfall = balancePaise === null ? 0 : Math.max(0, totalPaise - balancePaise) / 100;
@@ -47,11 +54,18 @@ export function BookingDialog({ event, walletBalance = null, onConfirm, onClose 
     setTicketsText(String(Math.min(maxTickets, Math.max(1, current + delta))));
   };
 
+  const pickType = (id: number) => {
+    setTypeId(id);
+    const seats = event.ticketTypes.find((candidate) => candidate.id === id)?.seatsAvailable ?? 1;
+    const limit = Math.max(1, Math.min(seats, MAX_TICKETS_PER_BOOKING));
+    if (Number.isInteger(tickets) && tickets > limit) setTicketsText(String(limit));
+  };
+
   async function confirm() {
     setError(null);
     setSubmitting(true);
     try {
-      await onConfirm(tickets);
+      await onConfirm(tickets, type.id);
     } catch (caught) {
       setError(errorMessage(caught));
       setSubmitting(false);
@@ -69,6 +83,45 @@ export function BookingDialog({ event, walletBalance = null, onConfirm, onClose 
             <MapPinIcon className="text-ink-400" /> {event.venue}
           </li>
         </ul>
+
+        {event.ticketTypes.length > 1 && (
+          <fieldset>
+            <legend className="label">Ticket type</legend>
+            <div className="space-y-2">
+              {event.ticketTypes.map((option) => {
+                const soldOut = option.seatsAvailable === 0;
+                const chosen = option.id === type.id;
+                return (
+                  <label
+                    key={option.id}
+                    className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-sm transition ${
+                      chosen ? 'border-ink-950 bg-paper-100 ring-1 ring-ink-950' : 'border-paper-300 hover:border-ink-400'
+                    } ${soldOut ? 'cursor-not-allowed opacity-50' : ''}`}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <input
+                        type="radio"
+                        name="ticket-type"
+                        value={option.id}
+                        checked={chosen}
+                        disabled={soldOut}
+                        onChange={() => pickType(option.id)}
+                        className="accent-ink-950"
+                      />
+                      <span className="font-semibold text-ink-900">{option.name}</span>
+                    </span>
+                    <span className="text-right">
+                      <span className="block font-bold text-ink-950">{formatPrice(option.price)}</span>
+                      <span className="block text-xs text-ink-500">
+                        {soldOut ? 'Sold out' : `${option.seatsAvailable} left`}
+                      </span>
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+        )}
 
         <div>
           <label htmlFor="ticket-count" className="label">
@@ -110,7 +163,9 @@ export function BookingDialog({ event, walletBalance = null, onConfirm, onClose 
             id="ticket-help"
             className={`mt-2 text-xs ${validationMessage ? 'font-medium text-red-700' : 'text-ink-500'}`}
           >
-            {validationMessage ?? `${maxTickets} seat${maxTickets === 1 ? '' : 's'} left at ${formatPrice(event.price)} each`}
+            {validationMessage ??
+              `${type.seatsAvailable} seat${type.seatsAvailable === 1 ? '' : 's'} left at ${formatPrice(type.price)} each` +
+                ` - up to ${MAX_TICKETS_PER_BOOKING} per booking`}
           </p>
         </div>
 

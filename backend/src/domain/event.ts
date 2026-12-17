@@ -24,8 +24,12 @@ export interface Event {
   category: EventCategory;
   /** ISO 8601 date-time in UTC. */
   startsAt: string;
+  /** The cheapest ticket type's price. */
   priceCents: number;
+  /** Seats left across all ticket types. */
   seatsAvailable: number;
+  /** At least one; cheapest first. */
+  ticketTypes: TicketType[];
   /** Optional details shown on the event page. */
   description: string | null;
   imageUrl: string | null;
@@ -36,6 +40,18 @@ export interface Event {
   source: EventSource | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/** Most ticket types one event can have. */
+export const MAX_TICKET_TYPES = 6;
+
+/** A kind of ticket for an event (e.g. "Gold"), with its own price and seats. */
+export interface TicketType {
+  id: number;
+  eventId: number;
+  name: string;
+  priceCents: number;
+  seatsAvailable: number;
 }
 
 /** The public listing an imported event came from, credited and linked on the event page. */

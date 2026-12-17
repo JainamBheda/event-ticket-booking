@@ -142,7 +142,7 @@ export function EventsPage() {
         <BookingDialog
           event={selected}
           walletBalance={wallet.balance}
-          onConfirm={(tickets) => bookTickets(selected, tickets)}
+          onConfirm={(tickets, ticketTypeId) => bookTickets(selected, tickets, ticketTypeId)}
           onClose={() => setSelected(null)}
         />
       )}

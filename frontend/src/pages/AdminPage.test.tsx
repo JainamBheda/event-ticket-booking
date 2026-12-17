@@ -70,8 +70,9 @@ describe('AdminPage', () => {
     await userEvent.type(within(dialog).getByLabelText(/venue/i), 'NCPA, Mumbai');
     await userEvent.selectOptions(within(dialog).getByLabelText(/category/i), 'concert');
     await userEvent.type(within(dialog).getByLabelText(/date and time/i), '2099-05-01T19:30');
-    await userEvent.type(within(dialog).getByLabelText(/ticket price/i), '999.50');
-    await userEvent.type(within(dialog).getByLabelText(/seats/i), '120');
+    expect(within(dialog).getByLabelText(/ticket type 1 name/i)).toHaveValue('General');
+    await userEvent.type(within(dialog).getByLabelText(/ticket type 1 price/i), '999.50');
+    await userEvent.type(within(dialog).getByLabelText(/ticket type 1 seats/i), '120');
     await userEvent.click(within(dialog).getByRole('button', { name: /create event/i }));
 
     await waitFor(() =>
@@ -81,8 +82,7 @@ describe('AdminPage', () => {
         venue: 'NCPA, Mumbai',
         category: 'concert',
         startsAt: new Date('2099-05-01T19:30').toISOString(),
-        price: 999.5,
-        seatsAvailable: 120,
+        ticketTypes: [{ name: 'General', price: 999.5, seatsAvailable: 120 }],
         endsAt: null,
         city: null,
         imageUrl: null,
@@ -105,8 +105,8 @@ describe('AdminPage', () => {
     await userEvent.type(within(dialog).getByLabelText(/^name/i), 'Copy');
     await userEvent.type(within(dialog).getByLabelText(/venue/i), 'Somewhere');
     await userEvent.type(within(dialog).getByLabelText(/date and time/i), '2099-05-01T19:30');
-    await userEvent.type(within(dialog).getByLabelText(/ticket price/i), '100');
-    await userEvent.type(within(dialog).getByLabelText(/seats/i), '10');
+    await userEvent.type(within(dialog).getByLabelText(/ticket type 1 price/i), '100');
+    await userEvent.type(within(dialog).getByLabelText(/ticket type 1 seats/i), '10');
     await userEvent.click(within(dialog).getByRole('button', { name: /create event/i }));
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('already exists');
@@ -128,8 +128,73 @@ describe('AdminPage', () => {
     await waitFor(() => expect(eventsApi.update).toHaveBeenCalled());
     const [id, changes] = vi.mocked(eventsApi.update).mock.calls[0];
     expect(id).toBe(rockNight.id);
-    expect(changes).toMatchObject({ name: 'Rock Night II', code: 'ROCK-1' });
+    expect(changes).toMatchObject({
+      name: 'Rock Night II',
+      code: 'ROCK-1',
+      ticketTypes: [{ id: rockNight.ticketTypes[0].id, name: 'General', price: rockNight.price }],
+    });
     expect(changes).not.toHaveProperty('seatsAvailable');
+    expect(changes?.ticketTypes?.[0]).not.toHaveProperty('seatsAvailable');
+  });
+
+  it('creates an event with several ticket types', async () => {
+    vi.mocked(eventsApi.create).mockResolvedValue(makeEvent());
+    renderApp('/admin', { user: adminUser });
+    await screen.findByRole('cell', { name: 'Rock Night' });
+
+    await userEvent.click(screen.getByRole('button', { name: /new event/i }));
+    const dialog = await screen.findByRole('dialog', { name: /new event/i });
+    await userEvent.type(within(dialog).getByLabelText(/event code/i), 'GIG-1');
+    await userEvent.type(within(dialog).getByLabelText(/^name/i), 'Gig');
+    await userEvent.type(within(dialog).getByLabelText(/venue/i), 'Hall');
+    await userEvent.type(within(dialog).getByLabelText(/date and time/i), '2099-05-01T19:30');
+    await userEvent.type(within(dialog).getByLabelText(/ticket type 1 price/i), '500');
+    await userEvent.type(within(dialog).getByLabelText(/ticket type 1 seats/i), '100');
+    await userEvent.click(within(dialog).getByRole('button', { name: /add ticket type/i }));
+    await userEvent.type(within(dialog).getByLabelText(/ticket type 2 name/i), 'general');
+    await userEvent.type(within(dialog).getByLabelText(/ticket type 2 price/i), '2000');
+    await userEvent.type(within(dialog).getByLabelText(/ticket type 2 seats/i), '20');
+    await userEvent.click(within(dialog).getByRole('button', { name: /create event/i }));
+
+    expect(await within(dialog).findByText('Use a different name')).toBeInTheDocument();
+    expect(eventsApi.create).not.toHaveBeenCalled();
+
+    await userEvent.clear(within(dialog).getByLabelText(/ticket type 2 name/i));
+    await userEvent.type(within(dialog).getByLabelText(/ticket type 2 name/i), 'VIP');
+    await userEvent.click(within(dialog).getByRole('button', { name: /create event/i }));
+
+    await waitFor(() =>
+      expect(eventsApi.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          ticketTypes: [
+            { name: 'General', price: 500, seatsAvailable: 100 },
+            { name: 'VIP', price: 2000, seatsAvailable: 20 },
+          ],
+        }),
+      ),
+    );
+  });
+
+  it('adds seats to the chosen ticket type', async () => {
+    const tiered = makeEvent({
+      name: 'Tiered Gig',
+      ticketTypes: [
+        { id: 71, name: 'General', price: 500, seatsAvailable: 10 },
+        { id: 72, name: 'VIP', price: 2000, seatsAvailable: 2 },
+      ],
+    });
+    vi.mocked(eventsApi.list).mockResolvedValue([tiered]);
+    vi.mocked(eventsApi.addSeats).mockResolvedValue(tiered);
+    renderApp('/admin', { user: adminUser });
+    await screen.findByRole('cell', { name: 'Tiered Gig' });
+
+    await userEvent.click(within(rowFor('Tiered Gig')).getByRole('button', { name: /add seats/i }));
+    const dialog = await screen.findByRole('dialog', { name: /add seats/i });
+    await userEvent.selectOptions(within(dialog).getByLabelText(/ticket type/i), '72');
+    await userEvent.type(within(dialog).getByLabelText(/seats to add/i), '5');
+    await userEvent.click(within(dialog).getByRole('button', { name: /^add seats$/i }));
+
+    await waitFor(() => expect(eventsApi.addSeats).toHaveBeenCalledWith(tiered.id, 5, 72));
   });
 
   it('adds seats to an event', async () => {
@@ -142,7 +207,7 @@ describe('AdminPage', () => {
     await userEvent.type(within(dialog).getByLabelText(/seats to add/i), '50');
     await userEvent.click(within(dialog).getByRole('button', { name: /^add seats$/i }));
 
-    await waitFor(() => expect(eventsApi.addSeats).toHaveBeenCalledWith(rockNight.id, 50));
+    await waitFor(() => expect(eventsApi.addSeats).toHaveBeenCalledWith(rockNight.id, 50, rockNight.ticketTypes[0].id));
   });
 
   it('deletes an event after confirmation', async () => {

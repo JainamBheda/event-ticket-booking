@@ -5,6 +5,8 @@ let sequence = 0;
 /** A valid upcoming event (relative to 2030-01-01); override any field. */
 export function makeEvent(overrides: Partial<EventItem> = {}): EventItem {
   sequence += 1;
+  const price = overrides.price ?? 1499;
+  const seatsAvailable = overrides.seatsAvailable ?? 100;
   return {
     id: sequence,
     code: `EVT-${sequence}`,
@@ -12,8 +14,9 @@ export function makeEvent(overrides: Partial<EventItem> = {}): EventItem {
     venue: 'City Arena',
     category: 'concert',
     startsAt: '2030-02-01T18:30:00.000Z',
-    price: 1499,
-    seatsAvailable: 100,
+    price,
+    seatsAvailable,
+    ticketTypes: [{ id: sequence * 100, name: 'General', price, seatsAvailable }],
     description: null,
     imageUrl: null,
     city: null,
@@ -33,6 +36,7 @@ export function makeBooking(overrides: Partial<Booking> = {}): Booking {
     id: sequence,
     userId: 1,
     eventId: event.id,
+    ticketType: { id: event.ticketTypes[0].id, name: 'General' },
     tickets: 2,
     unitPrice: 1499,
     totalPrice: 2998,

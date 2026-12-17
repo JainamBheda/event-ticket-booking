@@ -37,6 +37,7 @@ describe('POST /api/events (create event)', () => {
       startsAt: payload.startsAt,
       price: 49.99,
       seatsAvailable: 250,
+      ticketTypes: [{ id: expect.any(Number), name: 'General', price: 49.99, seatsAvailable: 250 }],
       description: null,
       imageUrl: null,
       city: null,

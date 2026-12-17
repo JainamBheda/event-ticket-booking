@@ -5,11 +5,20 @@ export const BOOKING_STATUSES = ['confirmed', 'cancelled'] as const;
 
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 
+/** Most tickets in one booking. */
+export const MAX_TICKETS_PER_BOOKING = 10;
+/** Most tickets one customer can hold for one event, across bookings (stops one buyer taking every seat). */
+export const MAX_TICKETS_PER_CUSTOMER = 10;
+
 /** A stored booking. Prices are copied from the event at booking time, in cents. */
 export interface Booking {
   id: number;
   userId: number;
   eventId: number;
+  /** null only if the ticket type was removed later. */
+  ticketTypeId: number | null;
+  /** The type's name when booked. */
+  ticketTypeName: string | null;
   tickets: number;
   unitPriceCents: number;
   totalPriceCents: number;

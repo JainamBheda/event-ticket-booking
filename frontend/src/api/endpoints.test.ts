@@ -52,8 +52,7 @@ describe('API endpoints', () => {
       venue: 'V',
       category: 'concert' as const,
       startsAt: '2030-01-01T00:00:00.000Z',
-      price: 1,
-      seatsAvailable: 2,
+      ticketTypes: [{ name: 'General', price: 1, seatsAvailable: 2 }],
     };
     await expect(eventsApi.create(input)).resolves.toEqual({ id: 9 });
     expect(lastCall(fetchMock)).toMatchObject({ url: '/api/events', method: 'POST', body: input });
@@ -61,16 +60,16 @@ describe('API endpoints', () => {
     await eventsApi.update(9, { name: 'New' });
     expect(lastCall(fetchMock)).toMatchObject({ url: '/api/events/9', method: 'PUT', body: { name: 'New' } });
 
-    await eventsApi.addSeats(9, 50);
-    expect(lastCall(fetchMock)).toMatchObject({ url: '/api/events/9/add-seats', body: { seats: 50 } });
+    await eventsApi.addSeats(9, 50, 4);
+    expect(lastCall(fetchMock)).toMatchObject({ url: '/api/events/9/add-seats', body: { seats: 50, ticketTypeId: 4 } });
 
     fetchMock = stubFetch(undefined, 204);
     await eventsApi.remove(9);
     expect(lastCall(fetchMock)).toMatchObject({ url: '/api/events/9', method: 'DELETE' });
 
     fetchMock = stubFetch({ booking: { id: 3 } });
-    await expect(eventsApi.book(9, 2)).resolves.toEqual({ id: 3 });
-    expect(lastCall(fetchMock)).toMatchObject({ url: '/api/events/9/book', body: { tickets: 2 } });
+    await expect(eventsApi.book(9, 2, 7)).resolves.toEqual({ id: 3 });
+    expect(lastCall(fetchMock)).toMatchObject({ url: '/api/events/9/book', body: { tickets: 2, ticketTypeId: 7 } });
   });
 
   it('booking endpoints list and cancel the current user bookings', async () => {

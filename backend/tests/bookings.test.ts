@@ -41,6 +41,7 @@ describe('POST /api/events/:id/book', () => {
       id: expect.any(Number),
       userId: user.user.id,
       eventId: event.id,
+      ticketType: { id: event.ticketTypes[0].id, name: 'General' },
       tickets: 2,
       unitPrice: 49.99,
       totalPrice: 99.98,

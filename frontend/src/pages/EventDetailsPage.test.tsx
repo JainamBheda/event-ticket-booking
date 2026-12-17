@@ -65,7 +65,7 @@ describe('EventDetailsPage', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: /add a ticket/i }));
     await userEvent.click(within(dialog).getByRole('button', { name: /pay/i }));
 
-    await waitFor(() => expect(eventsApi.book).toHaveBeenCalledWith(42, 2));
+    await waitFor(() => expect(eventsApi.book).toHaveBeenCalledWith(42, 2, expect.any(Number)));
     expect(await screen.findByRole('status')).toHaveTextContent(/booked 2 tickets/i);
     await waitFor(() => expect(eventsApi.get).toHaveBeenCalledTimes(2));
   });

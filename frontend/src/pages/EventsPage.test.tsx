@@ -101,7 +101,7 @@ describe('EventsPage', () => {
     await userEvent.click(within(card).getByRole('button', { name: /book/i }));
     await userEvent.click(await screen.findByRole('button', { name: /confirm booking/i }));
 
-    expect(eventsApi.book).toHaveBeenCalledWith(rockNight.id, 1);
+    expect(eventsApi.book).toHaveBeenCalledWith(rockNight.id, 1, rockNight.ticketTypes[0].id);
     expect(await screen.findByRole('status')).toHaveTextContent(/booked 1 ticket for rock night/i);
     expect(screen.getByRole('status')).toHaveTextContent(/₹1,499 paid from your wallet/i);
     await waitFor(() => expect(eventsApi.list).toHaveBeenCalledTimes(2));

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { EVENT_CATEGORIES } from '../../domain/event';
+import { EVENT_CATEGORIES, MAX_TICKET_TYPES } from '../../domain/event';
 import { hasAtMostTwoDecimals, toCents } from '../../domain/money';
 
 const MAX_PRICE = 1_000_000;
@@ -83,27 +83,124 @@ const endsAt = z
   .nullable()
   .optional();
 
-/** POST /api/events. Output carries `priceCents` instead of `price`; missing details become null. */
+const ticketTypeName = z
+  .string({ error: 'Ticket type name is required' })
+  .trim()
+  .min(1, 'Ticket type name is required')
+  .max(40, 'Ticket type name must be at most 40 characters');
+
+/** Names must differ (ignoring case), so customers can tell the types apart. */
+function namesAreUnique(types: readonly { name: string }[]): boolean {
+  return new Set(types.map((type) => type.name.toLowerCase())).size === types.length;
+}
+
+const ticketTypeList = <T extends z.ZodType<{ name: string }>>(item: T) =>
+  z
+    .array(item, { error: 'Ticket types must be a list' })
+    .min(1, 'Add at least one ticket type')
+    .max(MAX_TICKET_TYPES, `An event can have at most ${MAX_TICKET_TYPES} ticket types`)
+    .refine(namesAreUnique, 'Each ticket type needs a different name');
+
+/** A ticket type of a new event, e.g. { "name": "Gold", "price": 999, "seatsAvailable": 50 }. */
+const newTicketType = z
+  .object({ name: ticketTypeName, price, seatsAvailable })
+  .transform(({ price: amount, ...rest }) => ({ ...rest, priceCents: toCents(amount) }));
+
+/**
+ * POST /api/events. Give either `price` and `seatsAvailable` (one "General" ticket type) or `ticketTypes`.
+ * Output carries the ticket types with `priceCents`; missing details become null.
+ */
 export const createEventSchema = z
-  .object({ code, name, venue, category, startsAt, price, seatsAvailable, description, imageUrl, city, endsAt })
-  .transform(({ price: amount, description: text, imageUrl: image, city: place, endsAt: end, ...rest }) => ({
-    ...rest,
-    priceCents: toCents(amount),
-    description: text ?? null,
-    imageUrl: image ?? null,
-    city: place ?? null,
-    endsAt: end ?? null,
-  }));
+  .object({
+    code,
+    name,
+    venue,
+    category,
+    startsAt,
+    price: price.optional(),
+    seatsAvailable: seatsAvailable.optional(),
+    ticketTypes: ticketTypeList(newTicketType).optional(),
+    description,
+    imageUrl,
+    city,
+    endsAt,
+  })
+  .superRefine((input, ctx) => {
+    if (input.ticketTypes) {
+      if (input.price !== undefined || input.seatsAvailable !== undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['ticketTypes'],
+          message: 'Give either price and seatsAvailable, or ticketTypes, not both',
+        });
+      }
+      return;
+    }
+    if (input.price === undefined) ctx.addIssue({ code: 'custom', path: ['price'], message: 'Price is required' });
+    if (input.seatsAvailable === undefined) {
+      ctx.addIssue({ code: 'custom', path: ['seatsAvailable'], message: 'Seats available is required' });
+    }
+  })
+  .transform(
+    ({ price: amount, seatsAvailable: seats, ticketTypes, description: text, imageUrl: image, city: place, endsAt: end, ...rest }) => ({
+      ...rest,
+      ticketTypes: ticketTypes ?? [{ name: 'General', priceCents: toCents(amount ?? 0), seatsAvailable: seats ?? 0 }],
+      description: text ?? null,
+      imageUrl: image ?? null,
+      city: place ?? null,
+      endsAt: end ?? null,
+    }),
+  );
 
 export type CreateEventInput = z.output<typeof createEventSchema>;
 
 /**
- * PUT /api/events/:id - any subset of the details. Seats are deliberately not editable here:
- * they only change through add-seats, bookings and cancellations, so the count stays traceable.
+ * A ticket type in an update: with `id`, renames or re-prices that type (its seats change through add-seats);
+ * without `id`, adds a new type, which needs its seats.
+ */
+const ticketTypeChange = z
+  .object({
+    id: z.int({ error: 'Ticket type id must be a whole number' }).positive().optional(),
+    name: ticketTypeName,
+    price,
+    seatsAvailable: seatsAvailable.optional(),
+  })
+  .superRefine((type, ctx) => {
+    if (type.id !== undefined && type.seatsAvailable !== undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['seatsAvailable'],
+        message: 'Seats of an existing ticket type change through add-seats',
+      });
+    }
+    if (type.id === undefined && type.seatsAvailable === undefined) {
+      ctx.addIssue({ code: 'custom', path: ['seatsAvailable'], message: 'A new ticket type needs its number of seats' });
+    }
+  })
+  .transform(({ price: amount, ...rest }) => ({ ...rest, priceCents: toCents(amount) }));
+
+export type TicketTypeChange = z.output<typeof ticketTypeChange>;
+
+/**
+ * PUT /api/events/:id - any subset of the details. `price` re-prices an event with one ticket type;
+ * `ticketTypes` renames, re-prices or adds types. Seats are deliberately not editable here: they only
+ * change through add-seats, bookings and cancellations, so the count stays traceable.
  */
 export const updateEventSchema = z
   .strictObject(
-    { code, name, venue, category, startsAt, price, description, imageUrl, city, endsAt },
+    {
+      code,
+      name,
+      venue,
+      category,
+      startsAt,
+      price,
+      ticketTypes: ticketTypeList(ticketTypeChange),
+      description,
+      imageUrl,
+      city,
+      endsAt,
+    },
     {
       error: (issue) =>
         issue.code === 'unrecognized_keys'
@@ -113,18 +210,20 @@ export const updateEventSchema = z
   )
   .partial()
   .refine((changes) => Object.keys(changes).length > 0, 'Provide at least one field to update')
-  .transform(({ price: amount, ...rest }) =>
-    amount === undefined ? rest : { ...rest, priceCents: toCents(amount) },
-  );
+  .transform(({ price: amount, ...rest }) => ({
+    ...rest,
+    priceCents: amount === undefined ? undefined : toCents(amount),
+  }));
 
 export type UpdateEventInput = z.output<typeof updateEventSchema>;
 
-/** POST /api/events/:id/add-seats - e.g. { "seats": 50 } */
+/** POST /api/events/:id/add-seats - e.g. { "seats": 50, "ticketTypeId": 3 } (the type is optional with one type). */
 export const addSeatsSchema = z.object({
   seats: z
     .int({ error: 'Seats must be a whole number' })
     .min(1, 'Add at least 1 seat')
     .max(MAX_SEATS, `You can add at most ${MAX_SEATS} seats at a time`),
+  ticketTypeId: z.int({ error: 'Ticket type id must be a whole number' }).positive().optional(),
 });
 
 // ---------------------------------------------------------------------------

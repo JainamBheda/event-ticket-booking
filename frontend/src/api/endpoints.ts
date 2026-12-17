@@ -7,6 +7,7 @@ import type {
   EventFilters,
   EventInput,
   EventItem,
+  EventUpdate,
   Revenue,
   TopUpResponse,
   User,
@@ -29,17 +30,18 @@ export const eventsApi = {
     apiRequest<{ events: EventItem[] }>('/events/search', { query: { ...filters } }).then((r) => r.events),
   create: (input: EventInput) =>
     apiRequest<{ event: EventItem }>('/events', { method: 'POST', body: input }).then((r) => r.event),
-  update: (id: number, changes: Partial<Omit<EventInput, 'seatsAvailable'>>) =>
+  update: (id: number, changes: EventUpdate) =>
     apiRequest<{ event: EventItem }>(`/events/${id}`, { method: 'PUT', body: changes }).then((r) => r.event),
   remove: (id: number) => apiRequest<void>(`/events/${id}`, { method: 'DELETE' }),
-  book: (id: number, tickets: number) =>
-    apiRequest<{ booking: Booking }>(`/events/${id}/book`, { method: 'POST', body: { tickets } }).then(
+  book: (id: number, tickets: number, ticketTypeId?: number) =>
+    apiRequest<{ booking: Booking }>(`/events/${id}/book`, { method: 'POST', body: { tickets, ticketTypeId } }).then(
       (r) => r.booking,
     ),
-  addSeats: (id: number, seats: number) =>
-    apiRequest<{ event: EventItem }>(`/events/${id}/add-seats`, { method: 'POST', body: { seats } }).then(
-      (r) => r.event,
-    ),
+  addSeats: (id: number, seats: number, ticketTypeId?: number) =>
+    apiRequest<{ event: EventItem }>(`/events/${id}/add-seats`, {
+      method: 'POST',
+      body: { seats, ticketTypeId },
+    }).then((r) => r.event),
 };
 
 export const bookingsApi = {

@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto';
 import { inTransaction, type Database } from '../db/database';
-import type { Event, EventCategory } from '../domain/event';
-import { SqliteEventRepository } from '../repositories/eventRepository';
+import { MAX_TICKET_TYPES, type EventCategory } from '../domain/event';
+import { SqliteEventRepository, type NewEvent, type NewTicketType } from '../repositories/eventRepository';
 import type { ListingSite } from './district';
 import { FetchError, IMPORTER_AGENT_TOKEN, type FetchText } from './http';
 import { robotsAllows } from './robots';
-import { extractEvents, type ScrapedEvent } from './schemaOrg';
+import { extractEvents, type ScrapedEvent, type ScrapedOffer } from './schemaOrg';
 
 export interface ImportOptions {
   site: ListingSite;
@@ -61,6 +61,29 @@ function codeFor(name: string, url: string, attempt: number): string {
 function demoSeatsFor(url: string): number {
   const span = MAX_DEMO_SEATS - MIN_DEMO_SEATS + 1;
   return MIN_DEMO_SEATS + (parseInt(hashOf(url).slice(0, 8), 16) % span);
+}
+
+/**
+ * The listing's ticket options (e.g. Silver / Gold / Diamond) become ticket types sharing the demo seats;
+ * cheaper types get more seats, as at a real venue. An unnamed price becomes "General".
+ */
+function ticketTypesFrom(offers: ScrapedOffer[], totalSeats: number): NewTicketType[] {
+  const byName = new Map<string, { name: string; priceCents: number }>();
+  for (const offer of offers) {
+    const name = shorten(offer.name ?? 'General', 40);
+    // Offers are cheapest first, so a repeated name keeps its lowest price.
+    if (!byName.has(name.toLowerCase())) byName.set(name.toLowerCase(), { name, priceCents: offer.priceCents });
+  }
+  const types = [...byName.values()].slice(0, MAX_TICKET_TYPES);
+  const weights = types.map((_, index) => types.length - index);
+  const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
+  let given = 0;
+  return types.map((type, index) => {
+    const isLast = index === types.length - 1;
+    const seats = isLast ? totalSeats - given : Math.max(1, Math.floor((totalSeats * weights[index]) / totalWeight));
+    given += seats;
+    return { ...type, seatsAvailable: seats };
+  });
 }
 
 /** Details from the event's own page win; the listing fills any gaps. */
@@ -166,9 +189,9 @@ function save(
   now: Date,
 ): 'created' | 'updated' | 'skipped' {
   const url = scraped.url as string;
-  const cheapest = scraped.offers[0];
   const venue = scraped.venue ?? scraped.city;
-  if (!cheapest || !venue) return 'skipped';
+  if (scraped.offers.length === 0 || !venue) return 'skipped';
+  const ticketTypes = ticketTypesFrom(scraped.offers, demoSeatsFor(url));
 
   const details = {
     name: shorten(scraped.name, 150),
@@ -178,7 +201,6 @@ function save(
     endsAt: scraped.endsAt,
     imageUrl: scraped.imageUrl && /^https:\/\//.test(scraped.imageUrl) && scraped.imageUrl.length <= 500 ? scraped.imageUrl : null,
     description: scraped.description,
-    priceCents: cheapest.priceCents,
   };
   const timestamp = now.toISOString();
 
@@ -186,17 +208,23 @@ function save(
     const existing = events.findBySourceUrl(url);
     if (existing) {
       events.update(existing.id, { ...details, updatedAt: timestamp });
+      // Prices follow the listing; seats (and bookings) stay as they are here. New types are added.
+      for (const type of ticketTypes) {
+        const match = existing.ticketTypes.find((current) => current.name.toLowerCase() === type.name.toLowerCase());
+        if (match) events.updateTicketType(match.id, { priceCents: type.priceCents });
+        else if (existing.ticketTypes.length < MAX_TICKET_TYPES) events.addTicketType(existing.id, type);
+      }
       return 'updated';
     }
     events.create({
       ...details,
       code: availableCode(events, details.name, url),
       category,
-      seatsAvailable: demoSeatsFor(url),
+      ticketTypes,
       source: { name: site.name, url },
       createdAt: timestamp,
       updatedAt: timestamp,
-    } satisfies Omit<Event, 'id'>);
+    } satisfies NewEvent);
     return 'created';
   });
 }
