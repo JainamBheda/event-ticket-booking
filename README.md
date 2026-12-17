@@ -70,7 +70,7 @@ only see the Admin and Wallet sections.
 ![Admin manage events page](Screenshots/AdminManageEvent.png)
 
 **Platform wallet (admin)** - where customers' payments are credited: money collected, refunds, net balance and
-recent payments with the paying customer.
+recent payments with the paying customer. **Download as CSV** saves every payment and refund for a spreadsheet.
 
 ![Admin platform wallet page](Screenshots/PlatformWallet.png)
 
@@ -95,7 +95,8 @@ recent payments with the paying customer.
 - Stats: upcoming events, seats available, sold-out events.
 - **Platform wallet** *(extra feature)*: money collected from bookings, refunds paid back, net balance (also shown in
   the header) and the latest payments and refunds with the customer's name. Deleting an upcoming event refunds its
-  confirmed bookings automatically.
+  confirmed bookings automatically. **Download as CSV** exports the whole ledger (not just the latest 50 entries)
+  for Excel or Google Sheets.
 
 **Design**: responsive from phone to desktop, built on a 90 / 10 colour rule - black and white shades do 90% of the
 work and **lime green** is the 10% accent, kept for what people should act on (primary buttons, the current page,
@@ -289,6 +290,7 @@ dates are ISO 8601 strings.
 | `GET` | `/api/wallet` | User | `{ balance, transactions }` - the caller's wallet and latest 50 entries |
 | `POST` | `/api/wallet/top-up` | User | `{ "amount": 2000 }` (> 0, ≤ 1,00,000, max 2 decimals) → `201 { balance, transaction }` |
 | `GET` | `/api/admin/revenue` | **Admin** | `{ collected, refunded, balance, transactions }` - the platform wallet |
+| `GET` | `/api/admin/revenue.csv` | **Admin** | Every payment and refund as a CSV download (UTF-8, newest first) |
 | `GET` | `/api/health` | Public | `{ status: "ok" }` |
 
 Categories: `concert`, `conference`, `sports`, `theatre`, `comedy`, `workshop`.

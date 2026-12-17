@@ -1,4 +1,4 @@
-import { apiRequest } from './client';
+import { apiDownload, apiRequest } from './client';
 import type {
   AuthResponse,
   Booking,
@@ -52,4 +52,6 @@ export const walletApi = {
 
 export const adminApi = {
   revenue: () => apiRequest<Revenue>('/admin/revenue'),
+  /** Every payment and refund (not only the recent ones in `revenue`) as a CSV file. */
+  revenueCsv: () => apiDownload('/admin/revenue.csv', 'text/csv'),
 };

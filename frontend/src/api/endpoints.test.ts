@@ -98,4 +98,15 @@ describe('API endpoints', () => {
     await expect(adminApi.revenue()).resolves.toMatchObject({ collected: 1500, balance: 1000 });
     expect(lastCall(fetchMock).url).toBe('/api/admin/revenue');
   });
+
+  it('the admin CSV export is downloaded as a file', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response('Transaction ID\r\n', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const file = await adminApi.revenueCsv();
+
+    expect(await file.text()).toBe('Transaction ID\r\n');
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/admin/revenue.csv');
+    expect(fetchMock.mock.calls[0][1].headers).toMatchObject({ Accept: 'text/csv' });
+  });
 });

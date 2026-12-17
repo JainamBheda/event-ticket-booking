@@ -2,7 +2,7 @@ import { Router, type RequestHandler } from 'express';
 import { fromCents } from '../../domain/money';
 import type { WalletService } from '../../services/walletService';
 import { requireAdmin } from '../middleware/requireAdmin';
-import { presentPlatformTransaction } from '../presenters';
+import { presentPlatformLedgerCsv, presentPlatformTransaction } from '../presenters';
 
 /** /api/admin - admin-only reporting. */
 export function createAdminRouter(walletService: WalletService, authenticate: RequestHandler): Router {
@@ -18,6 +18,14 @@ export function createAdminRouter(walletService: WalletService, authenticate: Re
       balance: fromCents(revenue.balanceCents),
       transactions: revenue.transactions.map(presentPlatformTransaction),
     });
+  });
+
+  /** Every payment and refund (not just the recent ones on the page) as a CSV download. */
+  router.get('/revenue.csv', (_req, res) => {
+    res
+      .type('text/csv; charset=utf-8')
+      .attachment('platform-wallet.csv')
+      .send(presentPlatformLedgerCsv(walletService.platformLedger()));
   });
 
   return router;

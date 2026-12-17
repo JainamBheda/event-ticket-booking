@@ -1,7 +1,8 @@
 import type { BookingDetails } from '../domain/booking';
 import type { Event } from '../domain/event';
 import { fromCents } from '../domain/money';
-import type { PlatformTransaction, WalletTransaction } from '../domain/wallet';
+import type { PlatformTransaction, WalletTransaction, WalletTransactionType } from '../domain/wallet';
+import { toCsv } from './csv';
 
 /**
  * Shapes a payment or refund for the admin. The amount is from the platform's side:
@@ -17,6 +18,44 @@ export function presentPlatformTransaction(transaction: PlatformTransaction) {
     createdAt: transaction.createdAt,
     user: transaction.user,
   };
+}
+
+const PLATFORM_LEDGER_CSV_HEADER = [
+  'Transaction ID',
+  'Date (UTC)',
+  'Type',
+  'Customer',
+  'Email',
+  'Booking ID',
+  'Description',
+  'Amount (INR)',
+] as const;
+
+const TRANSACTION_TYPE_LABELS: Record<WalletTransactionType, string> = {
+  top_up: 'Top-up',
+  payment: 'Payment',
+  refund: 'Refund',
+};
+
+/**
+ * The platform's payments and refunds as a CSV file for spreadsheets. Like the JSON view, amounts are from
+ * the platform's side (payments positive, refunds negative), as plain numbers in rupees.
+ */
+export function presentPlatformLedgerCsv(transactions: readonly PlatformTransaction[]): string {
+  return toCsv(
+    PLATFORM_LEDGER_CSV_HEADER,
+    transactions.map((transaction) => [
+      transaction.id,
+      // "2030-01-01 10:00:00": a date-time every spreadsheet recognises.
+      new Date(transaction.createdAt).toISOString().slice(0, 19).replace('T', ' '),
+      TRANSACTION_TYPE_LABELS[transaction.type],
+      transaction.user.name,
+      transaction.user.email,
+      transaction.bookingId,
+      transaction.description,
+      fromCents(-transaction.amountCents),
+    ]),
+  );
 }
 
 /** Shapes a wallet ledger entry for the API (amounts in rupees, signed from the user's side). */

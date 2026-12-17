@@ -49,10 +49,13 @@ function buildUrl(path: string, query?: RequestOptions['query']): string {
   return `${API_BASE_URL}/api${path}${search ? `?${search}` : ''}`;
 }
 
-/** Calls the API and returns the parsed JSON body, or throws an ApiError. */
-export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+/**
+ * Sends a request with the stored bearer token and returns the successful response.
+ * Throws an ApiError for network failures and error responses (whose body is the API's JSON error).
+ */
+async function send(path: string, options: RequestOptions, accept: string): Promise<Response> {
   const token = tokenStorage.get();
-  const headers: Record<string, string> = { Accept: 'application/json' };
+  const headers: Record<string, string> = { Accept: accept };
   if (options.body !== undefined) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = `Bearer ${token}`;
 
@@ -67,12 +70,9 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     throw new ApiError(0, 'NETWORK_ERROR', 'Unable to reach the server. Please check your connection.');
   }
 
-  if (response.status === 204) return undefined as T;
-
-  const payload = await response.json().catch(() => undefined);
   if (!response.ok) {
     if (response.status === 401 && token) unauthorizedHandler?.();
-    const error = payload?.error;
+    const error = (await response.json().catch(() => undefined))?.error;
     throw new ApiError(
       response.status,
       error?.code ?? 'UNKNOWN_ERROR',
@@ -80,5 +80,18 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       error?.details,
     );
   }
-  return payload as T;
+  return response;
+}
+
+/** Calls the API and returns the parsed JSON body, or throws an ApiError. */
+export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const response = await send(path, options, 'application/json');
+  if (response.status === 204) return undefined as T;
+  return (await response.json().catch(() => undefined)) as T;
+}
+
+/** Fetches a file the API generates (such as a CSV export) with the user's token, or throws an ApiError. */
+export async function apiDownload(path: string, accept = '*/*'): Promise<Blob> {
+  const response = await send(path, {}, accept);
+  return response.blob();
 }

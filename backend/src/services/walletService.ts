@@ -1,7 +1,7 @@
 import type { Clock } from '../clock';
 import type { TransactionRunner } from '../db/transaction';
 import { formatRupees } from '../domain/money';
-import type { PlatformRevenue, Wallet, WalletTransaction } from '../domain/wallet';
+import type { PlatformRevenue, PlatformTransaction, Wallet, WalletTransaction } from '../domain/wallet';
 import { NotFoundError, PaymentRequiredError } from '../errors';
 import type { WalletRepository } from '../repositories/walletRepository';
 import type { Payments } from './payments';
@@ -83,6 +83,11 @@ export class WalletService implements Payments {
       balanceCents: collectedCents - refundedCents,
       transactions: this.wallets.recentPlatformActivity(HISTORY_LIMIT),
     };
+  }
+
+  /** Every payment and refund ever made, newest first: the full ledger behind the admin's CSV export. */
+  platformLedger(): PlatformTransaction[] {
+    return this.wallets.allPlatformActivity();
   }
 
   private record(

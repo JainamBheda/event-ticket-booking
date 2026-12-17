@@ -23,6 +23,8 @@ export interface WalletRepository {
   platformTotals(): { collectedCents: number; refundedCents: number };
   /** Most recent payments and refunds across all users, newest first. */
   recentPlatformActivity(limit: number): PlatformTransaction[];
+  /** Every payment and refund across all users, newest first (the full ledger, for exports). */
+  allPlatformActivity(): PlatformTransaction[];
 }
 
 interface WalletTransactionRow {
@@ -130,6 +132,15 @@ export class SqliteWalletRepository implements WalletRepository {
   }
 
   recentPlatformActivity(limit: number): PlatformTransaction[] {
+    return this.platformActivity(limit);
+  }
+
+  allPlatformActivity(): PlatformTransaction[] {
+    // In SQLite a negative LIMIT means "no limit".
+    return this.platformActivity(-1);
+  }
+
+  private platformActivity(limit: number): PlatformTransaction[] {
     const rows = this.db
       .prepare(
         `SELECT t.*, u.name AS user_name, u.email AS user_email

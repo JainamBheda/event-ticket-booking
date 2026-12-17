@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatMoney, formatPrice, toIsoFromLocalInput, toLocalInputValue } from './format';
+import { formatMoney, formatPrice, localDateStamp, toIsoFromLocalInput, toLocalInputValue } from './format';
 
 describe('formatPrice', () => {
   it('formats whole rupees without decimals, using Indian digit grouping', () => {
@@ -39,5 +39,12 @@ describe('formatMoney', () => {
     expect(formatMoney(2000, { signed: true })).toBe('+₹2,000');
     expect(formatMoney(-1499, { signed: true })).toBe('−₹1,499');
     expect(formatMoney(0, { signed: true })).toBe('₹0');
+  });
+});
+
+describe('localDateStamp', () => {
+  it('gives the local day as YYYY-MM-DD, zero-padded', () => {
+    expect(localDateStamp(new Date(2030, 0, 5, 23, 59))).toBe('2030-01-05');
+    expect(localDateStamp(new Date(2030, 10, 30))).toBe('2030-11-30');
   });
 });

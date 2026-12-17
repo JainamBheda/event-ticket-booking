@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, apiRequest, setUnauthorizedHandler, tokenStorage } from './client';
+import { ApiError, apiDownload, apiRequest, setUnauthorizedHandler, tokenStorage } from './client';
 
 function mockFetch(status: number, body?: unknown) {
   const fetchMock = vi.fn().mockResolvedValue(
@@ -72,6 +72,43 @@ describe('apiRequest', () => {
 
     await apiRequest('/events').catch(() => undefined);
 
+    expect(onUnauthorized).toHaveBeenCalledOnce();
+  });
+});
+
+describe('apiDownload', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    setUnauthorizedHandler(undefined);
+  });
+
+  it('sends the stored bearer token and returns the file as a blob', async () => {
+    tokenStorage.set('abc.def.ghi');
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response('a,b\r\n1,2\r\n', { status: 200, headers: { 'Content-Type': 'text/csv' } }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const file = await apiDownload('/admin/revenue.csv', 'text/csv');
+
+    expect(file).toBeInstanceOf(Blob);
+    expect(await file.text()).toBe('a,b\r\n1,2\r\n');
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('/api/admin/revenue.csv');
+    expect(init.method).toBe('GET');
+    expect(init.headers).toEqual({ Accept: 'text/csv', Authorization: 'Bearer abc.def.ghi' });
+  });
+
+  it('throws an ApiError carrying the server message, and reports an expired session', async () => {
+    tokenStorage.set('expired');
+    const onUnauthorized = vi.fn();
+    setUnauthorizedHandler(onUnauthorized);
+    mockFetch(401, { error: { code: 'INVALID_TOKEN', message: 'Session expired' } });
+
+    const error = await apiDownload('/admin/revenue.csv').catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ status: 401, code: 'INVALID_TOKEN', message: 'Session expired' });
     expect(onUnauthorized).toHaveBeenCalledOnce();
   });
 });

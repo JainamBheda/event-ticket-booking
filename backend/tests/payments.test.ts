@@ -196,3 +196,92 @@ describe('GET /api/admin/revenue', () => {
     expect(response.body.transactions[0].description).toContain('Rock Night');
   });
 });
+
+describe('GET /api/admin/revenue.csv', () => {
+  let ctx: TestContext;
+  let admin: AuthenticatedUser;
+
+  beforeEach(async () => {
+    ctx = createTestContext();
+    admin = await createAdmin(ctx);
+  });
+
+  function downloadCsv(token = admin.token) {
+    return request(ctx.app).get('/api/admin/revenue.csv').set(...bearer(token));
+  }
+
+  /** The CSV's lines, without the byte order mark and the final line break. */
+  function linesOf(csv: string): string[] {
+    expect(csv.startsWith('\uFEFF')).toBe(true);
+    expect(csv.endsWith('\r\n')).toBe(true);
+    return csv.slice(1, -2).split('\r\n');
+  }
+
+  const HEADER = 'Transaction ID,Date (UTC),Type,Customer,Email,Booking ID,Description,Amount (INR)';
+
+  it('is only available to admins', async () => {
+    const user = await registerUser(ctx);
+
+    expect((await request(ctx.app).get('/api/admin/revenue.csv')).status).toBe(401);
+    expect((await downloadCsv(user.token)).status).toBe(403);
+  });
+
+  it('downloads as a CSV file with just the header when nothing has been paid yet', async () => {
+    const response = await downloadCsv();
+
+    expect(response.status).toBe(200);
+    expect(response.headers['content-type']).toBe('text/csv; charset=utf-8');
+    expect(response.headers['content-disposition']).toBe('attachment; filename=platform-wallet.csv');
+    expect(linesOf(response.text)).toEqual([HEADER]);
+  });
+
+  it('lists each payment and refund, newest first, with amounts from the platform side', async () => {
+    const event = await createEvent(ctx, admin.token, { code: 'ROCK-1', name: 'Rock Night', price: 49.99 });
+    const alice = await registerUser(ctx, { name: 'Alice', fundWallet: 5000 });
+    const paid = await bookTickets(ctx, alice.token, event.id, 2);
+    ctx.clock.set('2030-01-01T13:30:00.000Z');
+    const bookingId = paid.body.booking.id;
+    await request(ctx.app).post(`/api/bookings/${bookingId}/cancel`).set(...bearer(alice.token));
+
+    const lines = linesOf((await downloadCsv()).text);
+
+    expect(lines).toEqual([
+      HEADER,
+      expect.stringMatching(
+        new RegExp(
+          `^\\d+,2030-01-01 13:30:00,Refund,Alice,${alice.user.email},${bookingId},` +
+            `Refund for cancelled booking #${bookingId}: Rock Night,-99\\.98$`,
+        ),
+      ),
+      expect.stringMatching(
+        new RegExp(
+          `^\\d+,2030-01-01 12:00:00,Payment,Alice,${alice.user.email},${bookingId},` +
+            `Payment for 2 x Rock Night \\(ROCK-1\\),99\\.98$`,
+        ),
+      ),
+    ]);
+  });
+
+  it('includes the whole ledger, not only the recent entries shown on the page', async () => {
+    const event = await createEvent(ctx, admin.token, { price: 10, seatsAvailable: 100 });
+    const user = await registerUser(ctx, { fundWallet: 1000 });
+    for (let i = 0; i < 51; i += 1) await bookTickets(ctx, user.token, event.id, 1);
+
+    const page = await request(ctx.app).get('/api/admin/revenue').set(...bearer(admin.token));
+    const lines = linesOf((await downloadCsv()).text);
+
+    expect(page.body.transactions).toHaveLength(50);
+    expect(lines).toHaveLength(1 + 51);
+  });
+
+  it('keeps names and event titles intact and never lets them run as spreadsheet formulas', async () => {
+    const event = await createEvent(ctx, admin.token, { name: 'Rock, Paper "Live"', price: 100 });
+    const user = await registerUser(ctx, { name: '=HYPERLINK("http://evil.example","Click")' });
+    await bookTickets(ctx, user.token, event.id, 1);
+
+    const [, row] = linesOf((await downloadCsv()).text);
+
+    expect(row).toContain(',"\'=HYPERLINK(""http://evil.example"",""Click"")",');
+    expect(row).toContain(',"Payment for 1 x Rock, Paper ""Live"" (');
+  });
+});

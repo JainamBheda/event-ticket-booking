@@ -49,6 +49,11 @@ export function formatDateTime(iso: string): string {
 
 const pad = (value: number) => String(value).padStart(2, '0');
 
+/** "2030-01-31": the viewer's local day, in a form that sorts well in file names. */
+export function localDateStamp(date: Date): string {
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
 /** ISO timestamp -> value for <input type="datetime-local"> (viewer's local time). */
 export function toLocalInputValue(iso: string): string {
   const date = new Date(iso);
