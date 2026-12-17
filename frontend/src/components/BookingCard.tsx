@@ -1,11 +1,15 @@
 import type { Booking } from '../api/types';
 import { CATEGORY_STYLES } from '../lib/categories';
 import { formatDate, formatDateTime, formatPrice } from '../lib/format';
-import { CalendarIcon, MapPinIcon, TicketIcon } from './icons';
+import { CalendarIcon, DownloadIcon, MailIcon, MapPinIcon, TicketIcon } from './icons';
 
 interface BookingCardProps {
   booking: Booking;
   onCancel: (booking: Booking) => void;
+  onDownloadTicket: (booking: Booking) => void;
+  onEmailTicket: (booking: Booking) => void;
+  /** A ticket action for this booking is in progress. */
+  busy?: boolean;
 }
 
 function hasStarted(booking: Booking): boolean {
@@ -32,7 +36,7 @@ function refundNote(booking: Booking): string | null {
 }
 
 /** One booking, styled like a ticket stub. Cancel is offered only while the server allows it. */
-export function BookingCard({ booking, onCancel }: BookingCardProps) {
+export function BookingCard({ booking, onCancel, onDownloadTicket, onEmailTicket, busy = false }: BookingCardProps) {
   const style = CATEGORY_STYLES[booking.event.category];
   const badge = statusBadge(booking);
   const muted = booking.status === 'cancelled';
@@ -80,6 +84,28 @@ export function BookingCard({ booking, onCancel }: BookingCardProps) {
             Booking #{booking.id} - booked {formatDateTime(booking.bookedAt)}
           </p>
           {note && <p className="text-xs font-medium text-ink-600">{note}</p>}
+          {booking.status === 'confirmed' && (
+            <div className="flex flex-wrap gap-2 pt-1">
+              <button
+                type="button"
+                className="btn-secondary px-3 py-1.5 text-xs"
+                onClick={() => onDownloadTicket(booking)}
+                disabled={busy}
+                aria-label={`Download e-ticket for ${booking.event.name}`}
+              >
+                <DownloadIcon /> E-ticket (PDF)
+              </button>
+              <button
+                type="button"
+                className="btn-secondary px-3 py-1.5 text-xs"
+                onClick={() => onEmailTicket(booking)}
+                disabled={busy}
+                aria-label={`Email e-ticket for ${booking.event.name}`}
+              >
+                <MailIcon /> Email it to me
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="flex items-center justify-between gap-4 sm:flex-col sm:items-end">

@@ -23,15 +23,15 @@ export function useCheckout(onBooked?: () => void): Checkout {
     () => ({
       hold: (event, tickets, ticketTypeId) => eventsApi.hold(event.id, tickets, ticketTypeId),
       pay: async (event, hold) => {
-        const booking = await holdsApi.confirm(hold.id);
+        const { booking, ticketEmailedTo } = await holdsApi.confirm(hold.id);
         const kind = event.ticketTypes.length > 1 ? `${hold.ticketType.name} ` : '';
         const count = booking.tickets;
         const booked = `Booked ${count} ${kind}ticket${count === 1 ? '' : 's'} for ${event.name}.`;
-        toast.success(
-          booking.totalPrice > 0
-            ? `${booked} ${formatPrice(booking.totalPrice)} paid from your wallet.`
-            : `${booked} Enjoy the show!`,
-        );
+        const paid = booking.totalPrice > 0 ? ` ${formatPrice(booking.totalPrice)} paid from your wallet.` : '';
+        const ticket = ticketEmailedTo
+          ? ` Your e-ticket is on its way to ${ticketEmailedTo}.`
+          : ' Download your e-ticket from My bookings.';
+        toast.success(`${booked}${paid}${ticket}`);
         void refreshWallet();
         onBooked?.();
       },

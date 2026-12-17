@@ -4,12 +4,14 @@ import type {
   Booking,
   CancelBookingResponse,
   CityCount,
+  ConfirmedBooking,
   EventFilters,
   EventInput,
   EventItem,
   EventUpdate,
-  SeatHold,
   Revenue,
+  SeatHold,
+  TicketCheck,
   TopUpResponse,
   User,
   Wallet,
@@ -53,14 +55,24 @@ export const eventsApi = {
 
 /** Step 2 of checkout: pay for held seats, or give them back. */
 export const holdsApi = {
-  confirm: (id: number) =>
-    apiRequest<{ booking: Booking }>(`/holds/${id}/confirm`, { method: 'POST' }).then((r) => r.booking),
+  confirm: (id: number) => apiRequest<ConfirmedBooking>(`/holds/${id}/confirm`, { method: 'POST' }),
   release: (id: number) => apiRequest<void>(`/holds/${id}`, { method: 'DELETE' }),
 };
 
 export const bookingsApi = {
   mine: () => apiRequest<{ bookings: Booking[] }>('/bookings/me').then((r) => r.bookings),
   cancel: (id: number) => apiRequest<CancelBookingResponse>(`/bookings/${id}/cancel`, { method: 'POST' }),
+  /** The booking's e-ticket as a PDF file. */
+  ticketPdf: (id: number) => apiDownload(`/bookings/${id}/ticket.pdf`, 'application/pdf'),
+  /** Emails the e-ticket to the account's address. */
+  emailTicket: (id: number) =>
+    apiRequest<{ sentTo: string; delivered: boolean }>(`/bookings/${id}/send-ticket`, { method: 'POST' }),
+};
+
+/** Public: checks a ticket code, as the QR code on a ticket does. */
+export const ticketsApi = {
+  check: (code: string) =>
+    apiRequest<{ ticket: TicketCheck }>(`/tickets/${encodeURIComponent(code)}`).then((r) => r.ticket),
 };
 
 /** The logged-in user's demo wallet. Amounts are in rupees. */

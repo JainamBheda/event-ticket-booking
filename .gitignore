@@ -19,6 +19,10 @@ coverage/
 *.db-wal
 *.db-shm
 
+# Ticket emails saved locally when no SMTP server is configured (they contain customers' addresses)
+data/outbox/
+*.eml
+
 # Logs
 *.log
 npm-debug.log*

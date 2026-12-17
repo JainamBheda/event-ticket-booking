@@ -177,6 +177,25 @@ export interface TopUpResponse {
   transaction: WalletTransaction;
 }
 
+/** A booking that was just paid for. Its e-ticket is emailed in the background. */
+export interface ConfirmedBooking {
+  booking: Booking;
+  /** Where the e-ticket is being emailed; null when the server doesn't send real email. */
+  ticketEmailedTo: string | null;
+}
+
+/** The public check a ticket's QR code opens (no login needed). */
+export interface TicketCheck {
+  code: string;
+  bookingId: number;
+  status: BookingStatus;
+  /** First name and initial, e.g. "Asha P." */
+  holder: string;
+  tickets: number;
+  ticketTypeName: string | null;
+  event: { name: string; venue: string; city: string | null; startsAt: string; endsAt: string | null };
+}
+
 export interface CancelBookingResponse {
   booking: Booking;
   /** How much went back to the wallet (0 if the booking was never paid for). */

@@ -19,6 +19,16 @@ export interface AppConfig {
     /** Most events taken from each listing page. */
     perListing: number;
   };
+  /** Where the web app is reachable, for links in tickets and emails (QR codes point here). */
+  publicAppUrl: string;
+  mail: MailConfig;
+}
+
+/** Sending e-tickets. Without an SMTP host, emails are written to `outboxDir` as .eml files instead. */
+export interface MailConfig {
+  from: string;
+  smtp: { host: string; port: number; secure: boolean; user: string | undefined; pass: string | undefined } | null;
+  outboxDir: string;
 }
 
 const DEFAULT_IMPORT_CITIES = ['mumbai', 'bengaluru', 'delhi', 'pune'];
@@ -49,6 +59,17 @@ function parseInteger(name: string, value: string | undefined, fallback: number)
   return parsed;
 }
 
+function parseUrl(name: string, value: string | undefined, fallback: string): string {
+  const raw = value?.trim() || fallback;
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('not http(s)');
+    return url.toString().replace(/\/$/, '');
+  } catch {
+    throw new Error(`${name} must be an http(s) URL, got "${raw}"`);
+  }
+}
+
 function parseOrigins(value: string | undefined): string | string[] {
   const origins = (value ?? '')
     .split(',')
@@ -77,6 +98,25 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       onStart: parseBoolean('IMPORT_EVENTS_ON_START', env.IMPORT_EVENTS_ON_START, false),
       cities: parseList(env.IMPORT_CITIES, DEFAULT_IMPORT_CITIES),
       perListing: Math.max(1, parseInteger('IMPORT_PER_LISTING', env.IMPORT_PER_LISTING, 3)),
+    },
+    // Render sets RENDER_EXTERNAL_URL to the service's public address.
+    publicAppUrl: parseUrl(
+      'PUBLIC_APP_URL',
+      env.PUBLIC_APP_URL || env.RENDER_EXTERNAL_URL,
+      'http://localhost:5173',
+    ),
+    mail: {
+      from: env.MAIL_FROM?.trim() || 'TicketNest <tickets@ticketnest.example>',
+      smtp: env.SMTP_HOST?.trim()
+        ? {
+            host: env.SMTP_HOST.trim(),
+            port: parseInteger('SMTP_PORT', env.SMTP_PORT, 587),
+            secure: parseBoolean('SMTP_SECURE', env.SMTP_SECURE, false),
+            user: env.SMTP_USER?.trim() || undefined,
+            pass: env.SMTP_PASS || undefined,
+          }
+        : null,
+      outboxDir: env.MAIL_OUTBOX_DIR?.trim() || './data/outbox',
     },
   };
 }

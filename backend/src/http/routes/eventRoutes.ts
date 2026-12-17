@@ -1,6 +1,7 @@
 import { Router, type RequestHandler } from 'express';
 import type { BookingService } from '../../services/bookingService';
 import type { EventService } from '../../services/eventService';
+import type { TicketService } from '../../services/ticketService';
 import { requireAdmin } from '../middleware/requireAdmin';
 import { presentBooking, presentEvent, presentHold } from '../presenters';
 import { currentUser } from '../requestContext';
@@ -17,6 +18,7 @@ import { parseId, parseOrThrow } from '../validation/validate';
 export function createEventRouter(
   eventService: EventService,
   bookingService: BookingService,
+  ticketService: TicketService,
   authenticate: RequestHandler,
 ): Router {
   const router = Router();
@@ -60,7 +62,8 @@ export function createEventRouter(
     const eventId = parseId(req.params.id, 'Event id');
     const { tickets, ticketTypeId } = parseOrThrow(bookTicketsSchema, req.body ?? {});
     const booking = bookingService.book(currentUser(req).id, eventId, tickets, ticketTypeId);
-    res.status(201).json({ booking: presentBooking(booking) });
+    const ticketEmailedTo = ticketService.afterBooking(booking);
+    res.status(201).json({ booking: presentBooking(booking), ticketEmailedTo });
   });
 
   // Step 1 of checkout: keep the seats for 10 minutes while the customer pays (see /api/holds).

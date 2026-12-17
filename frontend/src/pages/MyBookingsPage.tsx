@@ -6,6 +6,7 @@ import { BookingCard } from '../components/BookingCard';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { errorMessage, FormError } from '../components/FormError';
 import { useToast } from '../components/Toast';
+import { saveFile } from '../lib/download';
 import { formatDateTime, formatMoney, formatPrice } from '../lib/format';
 import { useWallet } from '../wallet/WalletContext';
 
@@ -16,6 +17,7 @@ export function MyBookingsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [toCancel, setToCancel] = useState<Booking | null>(null);
+  const [ticketBusy, setTicketBusy] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -32,6 +34,33 @@ export function MyBookingsPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  async function downloadTicket(booking: Booking) {
+    setTicketBusy(booking.id);
+    try {
+      saveFile(await bookingsApi.ticketPdf(booking.id), `ticket-${booking.id}.pdf`);
+    } catch (caught) {
+      toast.error(`Could not download the e-ticket: ${errorMessage(caught)}`);
+    } finally {
+      setTicketBusy(null);
+    }
+  }
+
+  async function emailTicket(booking: Booking) {
+    setTicketBusy(booking.id);
+    try {
+      const { sentTo, delivered } = await bookingsApi.emailTicket(booking.id);
+      toast.success(
+        delivered
+          ? `E-ticket for ${booking.event.name} sent to ${sentTo}.`
+          : `This demo server doesn't send real email, so the e-ticket was saved in its outbox. Use "E-ticket (PDF)" to download it.`,
+      );
+    } catch (caught) {
+      toast.error(`Could not email the e-ticket: ${errorMessage(caught)}`);
+    } finally {
+      setTicketBusy(null);
+    }
+  }
 
   async function cancelBooking() {
     if (!toCancel) return;
@@ -94,7 +123,14 @@ export function MyBookingsPage() {
       ) : (
         <div className="space-y-4">
           {bookings.map((booking) => (
-            <BookingCard key={booking.id} booking={booking} onCancel={setToCancel} />
+            <BookingCard
+              key={booking.id}
+              booking={booking}
+              onCancel={setToCancel}
+              onDownloadTicket={downloadTicket}
+              onEmailTicket={emailTicket}
+              busy={ticketBusy === booking.id}
+            />
           ))}
         </div>
       )}

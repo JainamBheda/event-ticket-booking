@@ -262,7 +262,8 @@ describe('GET /api/admin/revenue.csv', () => {
     ]);
   });
 
-  it('includes the whole ledger, not only the recent entries shown on the page', async () => {
+  // 52 real bookings over HTTP: quick alone, but slow when the whole suite runs in parallel.
+  it('includes the whole ledger, not only the recent entries shown on the page', { timeout: 20_000 }, async () => {
     // A customer can hold at most 10 tickets per event, so spread the 51 bookings over 6 events.
     const events = await Promise.all(
       Array.from({ length: 6 }, () => createEvent(ctx, admin.token, { price: 10, seatsAvailable: 100 })),

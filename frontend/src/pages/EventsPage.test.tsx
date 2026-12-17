@@ -96,7 +96,10 @@ describe('EventsPage', () => {
   it('holds the seats, takes payment and refreshes the list', async () => {
     const hold = makeHold(rockNight);
     vi.mocked(eventsApi.hold).mockResolvedValue(hold);
-    vi.mocked(holdsApi.confirm).mockResolvedValue(makeBooking({ tickets: 1, unitPrice: 1499, totalPrice: 1499 }));
+    vi.mocked(holdsApi.confirm).mockResolvedValue({
+      booking: makeBooking({ tickets: 1, unitPrice: 1499, totalPrice: 1499 }),
+      ticketEmailedTo: 'asha@example.com',
+    });
     renderApp('/', { user: regularUser });
     const card = (await screen.findByRole('heading', { name: 'Rock Night' })).closest('article')!;
 
@@ -108,12 +111,13 @@ describe('EventsPage', () => {
     expect(holdsApi.confirm).toHaveBeenCalledWith(hold.id);
     expect(await screen.findByRole('status')).toHaveTextContent(/booked 1 ticket for rock night/i);
     expect(screen.getByRole('status')).toHaveTextContent(/₹1,499 paid from your wallet/i);
+    expect(screen.getByRole('status')).toHaveTextContent(/e-ticket is on its way to asha@example.com/i);
     await waitFor(() => expect(eventsApi.list).toHaveBeenCalledTimes(2));
   });
 
   it('refreshes the wallet balance after paying for a booking', async () => {
     vi.mocked(eventsApi.hold).mockResolvedValue(makeHold(rockNight));
-    vi.mocked(holdsApi.confirm).mockResolvedValue(makeBooking({ tickets: 1 }));
+    vi.mocked(holdsApi.confirm).mockResolvedValue({ booking: makeBooking({ tickets: 1 }), ticketEmailedTo: null });
     renderApp('/', { user: regularUser });
     expect(await screen.findByRole('link', { name: 'Wallet balance ₹5,000' })).toBeInTheDocument();
     vi.mocked(walletApi.get).mockResolvedValue({ balance: 3501, transactions: [] });

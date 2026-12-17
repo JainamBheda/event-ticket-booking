@@ -2,10 +2,12 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { authApi, bookingsApi, walletApi } from '../api/endpoints';
+import { saveFile } from '../lib/download';
 import { makeBooking } from '../test/fixtures';
 import { regularUser, renderApp } from '../test/render';
 
 vi.mock('../api/endpoints');
+vi.mock('../lib/download');
 
 const upcoming = makeBooking({ tickets: 2, totalPrice: 2998, canCancel: true });
 upcoming.event.name = 'Rock Night';
@@ -104,6 +106,39 @@ describe('MyBookingsPage', () => {
     expect(within(card).getByText('Confirmed')).toBeInTheDocument();
     expect(within(card).getByText(/cancellation closed/i)).toBeInTheDocument();
     expect(within(card).queryByRole('button', { name: /cancel/i })).not.toBeInTheDocument();
+  });
+
+  it('downloads the e-ticket of a confirmed booking as a PDF', async () => {
+    const pdf = new Blob(['%PDF-1.3'], { type: 'application/pdf' });
+    vi.mocked(bookingsApi.ticketPdf).mockResolvedValue(pdf);
+    renderApp('/bookings', { user: regularUser });
+    await screen.findByRole('heading', { name: 'Rock Night' });
+
+    await userEvent.click(within(cardFor('Rock Night')).getByRole('button', { name: /download e-ticket/i }));
+
+    expect(bookingsApi.ticketPdf).toHaveBeenCalledWith(upcoming.id);
+    await waitFor(() => expect(saveFile).toHaveBeenCalledWith(pdf, `ticket-${upcoming.id}.pdf`));
+    expect(within(cardFor('Old Play')).queryByRole('button', { name: /e-ticket/i })).not.toBeInTheDocument();
+  });
+
+  it('emails the e-ticket and says where it went', async () => {
+    vi.mocked(bookingsApi.emailTicket).mockResolvedValue({ sentTo: 'asha@example.com', delivered: true });
+    renderApp('/bookings', { user: regularUser });
+    await screen.findByRole('heading', { name: 'Rock Night' });
+
+    await userEvent.click(within(cardFor('Rock Night')).getByRole('button', { name: /email e-ticket/i }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent(/sent to asha@example.com/i);
+  });
+
+  it('explains when the server only keeps emails locally', async () => {
+    vi.mocked(bookingsApi.emailTicket).mockResolvedValue({ sentTo: 'asha@example.com', delivered: false });
+    renderApp('/bookings', { user: regularUser });
+    await screen.findByRole('heading', { name: 'Rock Night' });
+
+    await userEvent.click(within(cardFor('Rock Night')).getByRole('button', { name: /email e-ticket/i }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent(/doesn't send real email/i);
   });
 
   it('does not promise a refund when nothing was paid', async () => {

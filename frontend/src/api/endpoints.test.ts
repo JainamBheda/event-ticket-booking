@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { adminApi, authApi, bookingsApi, eventsApi, holdsApi, walletApi } from './endpoints';
+import { adminApi, authApi, bookingsApi, eventsApi, holdsApi, ticketsApi, walletApi } from './endpoints';
 
 /** Records each request and answers with `body`. */
 function stubFetch(body: unknown, status = 200) {
@@ -71,8 +71,8 @@ describe('API endpoints', () => {
     await expect(eventsApi.hold(9, 2, 7)).resolves.toEqual({ id: 5 });
     expect(lastCall(fetchMock)).toMatchObject({ url: '/api/events/9/hold', method: 'POST', body: { tickets: 2, ticketTypeId: 7 } });
 
-    fetchMock = stubFetch({ booking: { id: 3 } });
-    await expect(holdsApi.confirm(5)).resolves.toEqual({ id: 3 });
+    fetchMock = stubFetch({ booking: { id: 3 }, ticketEmailedTo: null });
+    await expect(holdsApi.confirm(5)).resolves.toEqual({ booking: { id: 3 }, ticketEmailedTo: null });
     expect(lastCall(fetchMock)).toMatchObject({ url: '/api/holds/5/confirm', method: 'POST' });
 
     fetchMock = stubFetch(undefined, 204);
@@ -92,6 +92,23 @@ describe('API endpoints', () => {
     fetchMock = stubFetch({ booking: { id: 3, status: 'cancelled' }, refund: 2998 });
     await expect(bookingsApi.cancel(3)).resolves.toEqual({ booking: { id: 3, status: 'cancelled' }, refund: 2998 });
     expect(lastCall(fetchMock)).toMatchObject({ url: '/api/bookings/3/cancel', method: 'POST' });
+
+    fetchMock = stubFetch({ sentTo: 'a@example.com', delivered: true });
+    await expect(bookingsApi.emailTicket(3)).resolves.toEqual({ sentTo: 'a@example.com', delivered: true });
+    expect(lastCall(fetchMock)).toMatchObject({ url: '/api/bookings/3/send-ticket', method: 'POST' });
+  });
+
+  it('downloads an e-ticket PDF and checks ticket codes', async () => {
+    const pdfFetch = vi.fn().mockResolvedValue(new Response('%PDF-1.3', { status: 200 }));
+    vi.stubGlobal('fetch', pdfFetch);
+    const file = await bookingsApi.ticketPdf(3);
+    expect(await file.text()).toBe('%PDF-1.3');
+    expect(pdfFetch.mock.calls[0][0]).toBe('/api/bookings/3/ticket.pdf');
+    expect(pdfFetch.mock.calls[0][1].headers).toMatchObject({ Accept: 'application/pdf' });
+
+    const fetchMock = stubFetch({ ticket: { code: '3-AB' } });
+    await expect(ticketsApi.check('3-AB')).resolves.toEqual({ code: '3-AB' });
+    expect(lastCall(fetchMock).url).toBe('/api/tickets/3-AB');
   });
 
   it('wallet endpoints read the balance and add demo money', async () => {

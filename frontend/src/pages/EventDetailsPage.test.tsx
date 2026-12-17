@@ -58,7 +58,10 @@ describe('EventDetailsPage', () => {
 
   it('books tickets from the event page', async () => {
     vi.mocked(eventsApi.hold).mockResolvedValue(makeHold(concert, { tickets: 2 }));
-    vi.mocked(holdsApi.confirm).mockResolvedValue(makeBooking({ tickets: 2, totalPrice: 3000 }));
+    vi.mocked(holdsApi.confirm).mockResolvedValue({
+      booking: makeBooking({ tickets: 2, totalPrice: 3000 }),
+      ticketEmailedTo: null,
+    });
     renderApp('/events/42', { user: regularUser });
 
     await userEvent.click(await screen.findByRole('button', { name: /book tickets/i }));
@@ -70,6 +73,7 @@ describe('EventDetailsPage', () => {
     await waitFor(() => expect(holdsApi.confirm).toHaveBeenCalled());
     expect(eventsApi.hold).toHaveBeenCalledWith(42, 2, expect.any(Number));
     expect(await screen.findByRole('status')).toHaveTextContent(/booked 2 tickets/i);
+    expect(screen.getByRole('status')).toHaveTextContent(/download your e-ticket from my bookings/i);
     await waitFor(() => expect(eventsApi.get).toHaveBeenCalledTimes(2));
   });
 

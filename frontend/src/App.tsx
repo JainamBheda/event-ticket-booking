@@ -11,6 +11,7 @@ import { MyBookingsPage } from './pages/MyBookingsPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { PlatformWalletPage } from './pages/PlatformWalletPage';
 import { RegisterPage } from './pages/RegisterPage';
+import { TicketCheckPage } from './pages/TicketCheckPage';
 import { WalletPage } from './pages/WalletPage';
 import { WalletProvider } from './wallet/WalletContext';
 
@@ -26,6 +27,9 @@ export function App() {
       <ToastProvider>
         <WalletProvider>
           <Routes>
+            {/* Public: what a ticket's QR code opens, logged in or not. */}
+            <Route path="/tickets/:code" element={<TicketCheckPage />} />
+
             <Route element={<GuestOnly />}>
               <Route path="/login" element={<LoginPage />} />
               <Route path="/register" element={<RegisterPage />} />

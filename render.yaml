@@ -30,6 +30,9 @@ services:
         value: "true"
       - key: JWT_SECRET
         generateValue: true
+      # E-tickets link to RENDER_EXTERNAL_URL (set by Render). Ticket emails are only sent once SMTP_HOST,
+      # SMTP_USER, SMTP_PASS and MAIL_FROM are added in the Render Dashboard (they are secrets, so not here);
+      # until then they are written to a local outbox and customers download tickets from My bookings.
       # Demo admin login, published in the README on purpose so reviewers can try the admin side.
       # Change it in the Render Dashboard to keep the admin private.
       - key: ADMIN_EMAIL
