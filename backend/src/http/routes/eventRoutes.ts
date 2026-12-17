@@ -26,10 +26,18 @@ export function createEventRouter(
     res.json({ events: eventService.listUpcoming().map(presentEvent) });
   });
 
-  // Registered before the /:id routes so "search" is never mistaken for an id.
+  // Registered before the /:id routes so "search" and "cities" are never mistaken for an id.
   router.get('/search', (req, res) => {
     const filters = parseOrThrow(searchEventsSchema, req.query);
     res.json({ events: eventService.search(filters).map(presentEvent) });
+  });
+
+  router.get('/cities', (_req, res) => {
+    res.json({ cities: eventService.upcomingCities() });
+  });
+
+  router.get('/:id', (req, res) => {
+    res.json({ event: presentEvent(eventService.get(parseId(req.params.id, 'Event id'))) });
   });
 
   router.post('/', requireAdmin, (req, res) => {

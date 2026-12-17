@@ -93,6 +93,16 @@ describe('API endpoints', () => {
     expect(lastCall(fetchMock)).toMatchObject({ url: '/api/wallet/top-up', method: 'POST', body: { amount: 5000 } });
   });
 
+  it('fetches one event and the cities with events', async () => {
+    let fetchMock = stubFetch({ event: { id: 4 } });
+    await expect(eventsApi.get(4)).resolves.toEqual({ id: 4 });
+    expect(lastCall(fetchMock).url).toBe('/api/events/4');
+
+    fetchMock = stubFetch({ cities: [{ city: 'Pune', events: 2 }] });
+    await expect(eventsApi.cities()).resolves.toEqual([{ city: 'Pune', events: 2 }]);
+    expect(lastCall(fetchMock).url).toBe('/api/events/cities');
+  });
+
   it('the admin revenue endpoint returns the platform totals', async () => {
     const fetchMock = stubFetch({ collected: 1500, refunded: 500, balance: 1000, transactions: [] });
     await expect(adminApi.revenue()).resolves.toMatchObject({ collected: 1500, balance: 1000 });

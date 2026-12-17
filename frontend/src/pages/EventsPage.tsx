@@ -1,19 +1,20 @@
 import { useCallback, useEffect, useState } from 'react';
 import { eventsApi } from '../api/endpoints';
-import type { EventFilters as ApiFilters, EventItem } from '../api/types';
+import type { EventFilters as ApiFilters, CityCount, EventItem } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import { BookingDialog } from '../components/BookingDialog';
 import { EventCard } from '../components/EventCard';
 import { EMPTY_FILTERS, EventFilters, hasActiveFilters, type FilterValues } from '../components/EventFilters';
 import { errorMessage, FormError } from '../components/FormError';
-import { useToast } from '../components/Toast';
-import { formatPrice, localDayBoundary } from '../lib/format';
+import { useBookTickets } from '../booking/useBookTickets';
+import { localDayBoundary } from '../lib/format';
 import { useWallet } from '../wallet/WalletContext';
 
 /** Form values -> API query: dates become local day boundaries, blanks are dropped by the client. */
 function toApiFilters(values: FilterValues): ApiFilters {
   return {
     name: values.name.trim(),
+    city: values.city,
     venue: values.venue.trim(),
     category: values.category,
     from: values.from ? localDayBoundary(values.from, 'start') : '',
@@ -25,7 +26,6 @@ function toApiFilters(values: FilterValues): ApiFilters {
 
 export function EventsPage() {
   const { user } = useAuth();
-  const toast = useToast();
   const wallet = useWallet();
   const [form, setForm] = useState<FilterValues>(EMPTY_FILTERS);
   const [applied, setApplied] = useState<FilterValues>(EMPTY_FILTERS);
@@ -33,6 +33,18 @@ export function EventsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<EventItem | null>(null);
+  const [cities, setCities] = useState<CityCount[]>([]);
+
+  useEffect(() => {
+    // The city picker is a convenience: without it the page still lists every event.
+    void (async () => {
+      try {
+        setCities((await eventsApi.cities()) ?? []);
+      } catch {
+        setCities([]);
+      }
+    })();
+  }, []);
 
   const load = useCallback(async (filters: FilterValues) => {
     setLoading(true);
@@ -52,19 +64,11 @@ export function EventsPage() {
     void load(applied);
   }, [applied, load]);
 
-  async function book(tickets: number) {
-    if (!selected) return;
-    const booking = await eventsApi.book(selected.id, tickets);
-    const booked = `Booked ${tickets} ticket${tickets === 1 ? '' : 's'} for ${selected.name}.`;
-    toast.success(
-      booking.totalPrice > 0
-        ? `${booked} ${formatPrice(booking.totalPrice)} paid from your wallet.`
-        : `${booked} Enjoy the show!`,
-    );
+  const reload = useCallback(() => {
     setSelected(null);
-    void wallet.refresh();
     void load(applied);
-  }
+  }, [applied, load]);
+  const bookTickets = useBookTickets(reload);
 
   const firstName = user?.name.split(' ')[0];
 
@@ -80,7 +84,7 @@ export function EventsPage() {
             Find your next <span className="highlight">experience</span>
           </h1>
           <p className="mt-3 max-w-xl text-ink-300">
-            Concerts, conferences, matches and more - pick your seats before they are gone.
+            Concerts, comedy, matches and more in your city - pick your seats before they are gone.
           </p>
         </div>
         <div className="pointer-events-none absolute -right-20 -bottom-24 size-80 rounded-full bg-lime-400/20 blur-3xl" />
@@ -91,6 +95,7 @@ export function EventsPage() {
 
       <EventFilters
         values={form}
+        cities={cities}
         onChange={setForm}
         onSearch={(values) => setApplied({ ...values })}
         onClear={() => {
@@ -137,7 +142,7 @@ export function EventsPage() {
         <BookingDialog
           event={selected}
           walletBalance={wallet.balance}
-          onConfirm={book}
+          onConfirm={(tickets) => bookTickets(selected, tickets)}
           onClose={() => setSelected(null)}
         />
       )}

@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from 'react';
-import { EVENT_CATEGORIES, type EventCategory } from '../api/types';
+import { EVENT_CATEGORIES, type CityCount, type EventCategory } from '../api/types';
 import { CATEGORY_STYLES } from '../lib/categories';
 import { SearchIcon, SlidersIcon } from './icons';
 
 /** Raw form values; empty strings mean "no filter". */
 export interface FilterValues {
   name: string;
+  city: string;
   venue: string;
   category: EventCategory | '';
   from: string;
@@ -16,6 +17,7 @@ export interface FilterValues {
 
 export const EMPTY_FILTERS: FilterValues = {
   name: '',
+  city: '',
   venue: '',
   category: '',
   from: '',
@@ -30,13 +32,15 @@ export function hasActiveFilters(values: FilterValues): boolean {
 
 interface EventFiltersProps {
   values: FilterValues;
+  /** Cities with upcoming events, for the city picker (hidden when empty). */
+  cities?: CityCount[];
   onChange: (values: FilterValues) => void;
   onSearch: (values: FilterValues) => void;
   onClear: () => void;
 }
 
-/** Search box, advanced filters (venue, dates, price) and category chips. */
-export function EventFilters({ values, onChange, onSearch, onClear }: EventFiltersProps) {
+/** Search box, city picker, advanced filters (venue, dates, price) and category chips. */
+export function EventFilters({ values, cities = [], onChange, onSearch, onClear }: EventFiltersProps) {
   const [showMore, setShowMore] = useState(false);
   const set = (field: keyof FilterValues) => (e: React.ChangeEvent<HTMLInputElement>) =>
     onChange({ ...values, [field]: e.target.value });
@@ -48,6 +52,12 @@ export function EventFilters({ values, onChange, onSearch, onClear }: EventFilte
 
   const pickCategory = (category: EventCategory | '') => {
     const next = { ...values, category };
+    onChange(next);
+    onSearch(next);
+  };
+
+  const pickCity = (city: string) => {
+    const next = { ...values, city };
     onChange(next);
     onSearch(next);
   };
@@ -69,6 +79,21 @@ export function EventFilters({ values, onChange, onSearch, onClear }: EventFilte
               onChange={set('name')}
             />
           </div>
+          {cities.length > 0 && (
+            <div className="sm:w-52">
+              <label htmlFor="filter-city" className="sr-only">
+                City
+              </label>
+              <select id="filter-city" className="input" value={values.city} onChange={(e) => pickCity(e.target.value)}>
+                <option value="">📍 All cities</option>
+                {cities.map(({ city, events }) => (
+                  <option key={city} value={city}>
+                    {city} ({events})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           <div className="flex gap-2">
             <button
               type="button"

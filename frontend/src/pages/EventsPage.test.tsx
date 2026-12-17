@@ -53,6 +53,28 @@ describe('EventsPage', () => {
     expect(screen.getByRole('heading', { name: 'DevConf' })).toBeInTheDocument();
   });
 
+  it('filters by city from the city picker', async () => {
+    vi.mocked(eventsApi.cities).mockResolvedValue([
+      { city: 'Mumbai', events: 12 },
+      { city: 'Pune', events: 3 },
+    ]);
+    renderApp('/', { user: regularUser });
+    await screen.findByRole('heading', { name: 'Rock Night' });
+
+    await userEvent.selectOptions(await screen.findByLabelText('City'), 'Pune');
+
+    await waitFor(() => expect(eventsApi.search).toHaveBeenCalledWith(expect.objectContaining({ city: 'Pune' })));
+    expect(screen.getByRole('option', { name: 'Mumbai (12)' })).toBeInTheDocument();
+  });
+
+  it('hides the city picker when no events have a city', async () => {
+    vi.mocked(eventsApi.cities).mockResolvedValue([]);
+    renderApp('/', { user: regularUser });
+    await screen.findByRole('heading', { name: 'Rock Night' });
+
+    expect(screen.queryByLabelText('City')).not.toBeInTheDocument();
+  });
+
   it('filters by category straight from the category chips', async () => {
     renderApp('/', { user: regularUser });
     await screen.findByRole('heading', { name: 'Rock Night' });

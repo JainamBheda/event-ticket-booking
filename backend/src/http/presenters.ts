@@ -99,6 +99,11 @@ export function presentEvent(event: Event) {
     startsAt: event.startsAt,
     price: fromCents(event.priceCents),
     seatsAvailable: event.seatsAvailable,
+    description: event.description,
+    imageUrl: event.imageUrl,
+    city: event.city,
+    endsAt: event.endsAt,
+    source: event.source,
     createdAt: event.createdAt,
     updatedAt: event.updatedAt,
   };

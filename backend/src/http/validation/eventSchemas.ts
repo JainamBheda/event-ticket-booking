@@ -52,10 +52,48 @@ const seatsAvailable = z
   .min(0, 'Seats available cannot be negative')
   .max(MAX_SEATS, `Seats available must be at most ${MAX_SEATS}`);
 
-/** POST /api/events. Output carries `priceCents` instead of `price`. */
+/** Optional text: blank means "none" (null), so a detail can be cleared again. */
+const optionalDetail = (label: string, max: number) =>
+  z
+    .string({ error: `${label} must be text` })
+    .trim()
+    .max(max, `${label} must be at most ${max} characters`)
+    .nullable()
+    .optional()
+    .transform((value) => (value === '' ? null : value));
+
+const description = optionalDetail('Description', 2000);
+
+const city = optionalDetail('City', 80);
+
+const imageUrl = z.preprocess(
+  (value) => (typeof value === 'string' && value.trim() === '' ? null : value),
+  z
+    .url({ protocol: /^https?$/, error: 'Image URL must be a web address starting with http:// or https://' })
+    .max(500, 'Image URL must be at most 500 characters')
+    .nullable()
+    .optional(),
+);
+
+const endsAt = z
+  .string({ error: 'End time must be text' })
+  .regex(ISO_DATE_TIME_WITH_ZONE, 'End time must be an ISO 8601 date-time with a timezone')
+  .refine((value) => !Number.isNaN(Date.parse(value)), 'End time is not a valid date')
+  .transform((value) => new Date(value).toISOString())
+  .nullable()
+  .optional();
+
+/** POST /api/events. Output carries `priceCents` instead of `price`; missing details become null. */
 export const createEventSchema = z
-  .object({ code, name, venue, category, startsAt, price, seatsAvailable })
-  .transform(({ price: amount, ...rest }) => ({ ...rest, priceCents: toCents(amount) }));
+  .object({ code, name, venue, category, startsAt, price, seatsAvailable, description, imageUrl, city, endsAt })
+  .transform(({ price: amount, description: text, imageUrl: image, city: place, endsAt: end, ...rest }) => ({
+    ...rest,
+    priceCents: toCents(amount),
+    description: text ?? null,
+    imageUrl: image ?? null,
+    city: place ?? null,
+    endsAt: end ?? null,
+  }));
 
 export type CreateEventInput = z.output<typeof createEventSchema>;
 
@@ -65,7 +103,7 @@ export type CreateEventInput = z.output<typeof createEventSchema>;
  */
 export const updateEventSchema = z
   .strictObject(
-    { code, name, venue, category, startsAt, price },
+    { code, name, venue, category, startsAt, price, description, imageUrl, city, endsAt },
     {
       error: (issue) =>
         issue.code === 'unrecognized_keys'
@@ -140,11 +178,12 @@ const priceBound = (label: string) =>
       .optional(),
   );
 
-/** GET /api/events/search?name=&venue=&category=&from=&to=&minPrice=&maxPrice= */
+/** GET /api/events/search?name=&venue=&city=&category=&from=&to=&minPrice=&maxPrice= */
 export const searchEventsSchema = z
   .object({
     name: optionalText('Name'),
     venue: optionalText('Venue'),
+    city: optionalText('City'),
     category: z.preprocess(blankToUndefined, category.optional()),
     from: dateBound('From date', 'start'),
     to: dateBound('To date', 'end'),

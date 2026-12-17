@@ -46,4 +46,17 @@ describe('loadConfig', () => {
   it('rejects a port that is not a number', () => {
     expect(() => loadConfig({ PORT: 'eighty' })).toThrow(/PORT/);
   });
+
+  it('imports real events only when asked, for the configured cities', () => {
+    expect(loadConfig({}).importEvents).toEqual({
+      onStart: false,
+      cities: ['mumbai', 'bengaluru', 'delhi', 'pune'],
+      perListing: 3,
+    });
+    expect(
+      loadConfig({ IMPORT_EVENTS_ON_START: 'true', IMPORT_CITIES: ' goa, ,pune ', IMPORT_PER_LISTING: '0' })
+        .importEvents,
+    ).toEqual({ onStart: true, cities: ['goa', 'pune'], perListing: 1 });
+    expect(() => loadConfig({ IMPORT_EVENTS_ON_START: 'maybe' })).toThrow(/IMPORT_EVENTS_ON_START/);
+  });
 });

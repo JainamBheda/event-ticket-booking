@@ -80,8 +80,26 @@ CREATE INDEX IF NOT EXISTS idx_wallet_transactions_booking_id ON wallet_transact
 `;
 
 /**
+ * Version 3: richer event details for discovery, and events imported from real listings.
+ * - description, poster image, city and end time are optional (admins and the importer fill them in).
+ * - source_name/source_url record where an imported event was listed; the URL is unique, so importing
+ *   the same listing again updates the event instead of duplicating it.
+ */
+const EVENT_DETAILS_SCHEMA = `
+ALTER TABLE events ADD COLUMN description TEXT;
+ALTER TABLE events ADD COLUMN image_url TEXT;
+ALTER TABLE events ADD COLUMN city TEXT;
+ALTER TABLE events ADD COLUMN ends_at TEXT;
+ALTER TABLE events ADD COLUMN source_name TEXT;
+ALTER TABLE events ADD COLUMN source_url TEXT;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_events_source_url ON events (source_url);
+CREATE INDEX IF NOT EXISTS idx_events_city ON events (city COLLATE NOCASE);
+`;
+
+/**
  * Ordered schema migrations. The database's `PRAGMA user_version` records how many have
  * been applied, so existing database files are upgraded in place on start-up.
  * Never edit a released migration - append a new one.
  */
-export const MIGRATIONS: readonly string[] = [BASE_SCHEMA, WALLET_SCHEMA];
+export const MIGRATIONS: readonly string[] = [BASE_SCHEMA, WALLET_SCHEMA, EVENT_DETAILS_SCHEMA];

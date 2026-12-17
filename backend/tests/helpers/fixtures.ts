@@ -70,6 +70,10 @@ export interface EventPayload {
   startsAt: string;
   price: number;
   seatsAvailable: number;
+  description?: string | null;
+  imageUrl?: string | null;
+  city?: string | null;
+  endsAt?: string | null;
 }
 
 /** A valid event payload (one month after the test clock's "now"); override any field. */

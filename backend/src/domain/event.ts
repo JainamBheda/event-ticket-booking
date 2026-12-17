@@ -26,6 +26,20 @@ export interface Event {
   startsAt: string;
   priceCents: number;
   seatsAvailable: number;
+  /** Optional details shown on the event page. */
+  description: string | null;
+  imageUrl: string | null;
+  city: string | null;
+  /** ISO 8601 date-time in UTC, after `startsAt`. */
+  endsAt: string | null;
+  /** Where an imported event was listed (null for events created here). */
+  source: EventSource | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/** The public listing an imported event came from, credited and linked on the event page. */
+export interface EventSource {
+  name: string;
+  url: string;
 }

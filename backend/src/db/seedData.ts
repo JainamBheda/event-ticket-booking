@@ -26,20 +26,36 @@ interface DemoEvent {
   timeUtc: [number, number];
   price: number;
   seats: number;
+  city: string;
+  hours: number;
+  description: string;
 }
 
 /** Fictional events covering every category; one is sold out to show that state in the UI. */
 const DEMO_EVENTS: DemoEvent[] = [
-  { code: 'SUNSET-FEST', name: 'Sunset Sound Festival', venue: 'Juhu Beach Grounds, Mumbai', category: 'concert', daysFromNow: 6, timeUtc: [12, 30], price: 2499, seats: 400 },
-  { code: 'INDIE-NIGHTS', name: 'Indie Nights: The Lumens Live', venue: 'Blue Frog, Pune', category: 'concert', daysFromNow: 13, timeUtc: [14, 30], price: 1299, seats: 0 },
-  { code: 'DEVCONF-IN', name: 'DevConf India', venue: 'Bangalore International Exhibition Centre', category: 'conference', daysFromNow: 20, timeUtc: [3, 30], price: 4999, seats: 750 },
-  { code: 'AI-BUILDERS', name: 'AI Builders Summit', venue: 'Jio World Convention Centre, Mumbai', category: 'conference', daysFromNow: 34, timeUtc: [4, 0], price: 7999, seats: 300 },
-  { code: 'CITY-DERBY', name: 'City Derby: Mumbai Mariners vs Pune Peshwas', venue: 'DY Patil Stadium, Navi Mumbai', category: 'sports', daysFromNow: 9, timeUtc: [13, 0], price: 899, seats: 1200 },
-  { code: 'HILL-MARATHON', name: 'Western Ghats Half Marathon', venue: 'Lonavala Lake Start Line', category: 'sports', daysFromNow: 27, timeUtc: [0, 30], price: 1500, seats: 8 },
-  { code: 'HAMLET-RETOLD', name: 'Hamlet, Retold', venue: 'Prithvi Theatre, Mumbai', category: 'theatre', daysFromNow: 4, timeUtc: [13, 30], price: 750, seats: 120 },
-  { code: 'STANDUP-SAT', name: 'Stand-up Saturday', venue: 'The Habitat, Mumbai', category: 'comedy', daysFromNow: 11, timeUtc: [15, 0], price: 599, seats: 3 },
-  { code: 'POTTERY-101', name: 'Pottery for Beginners', venue: 'Clay Studio, Ahmedabad', category: 'workshop', daysFromNow: 16, timeUtc: [5, 30], price: 1800, seats: 15 },
+  { code: 'SUNSET-FEST', name: 'Sunset Sound Festival', venue: 'Juhu Beach Grounds, Mumbai', category: 'concert', daysFromNow: 6, timeUtc: [12, 30], price: 2499, seats: 400, city: 'Mumbai', hours: 6,
+    description: 'Six hours of indie, electronic and folk acts on two stages by the sea, finishing with a sunset headline set. Food trucks and a chill-out zone on site.' },
+  { code: 'INDIE-NIGHTS', name: 'Indie Nights: The Lumens Live', venue: 'Blue Frog, Pune', category: 'concert', daysFromNow: 13, timeUtc: [14, 30], price: 1299, seats: 0, city: 'Pune', hours: 3,
+    description: 'The Lumens play their new album in full, with support from two local bands. Standing room only.' },
+  { code: 'DEVCONF-IN', name: 'DevConf India', venue: 'Bangalore International Exhibition Centre', category: 'conference', daysFromNow: 20, timeUtc: [3, 30], price: 4999, seats: 750, city: 'Bengaluru', hours: 9,
+    description: 'A full day of talks and hands-on labs on cloud, web and AI engineering, with 40 speakers across three tracks. Lunch and coffee included.' },
+  { code: 'AI-BUILDERS', name: 'AI Builders Summit', venue: 'Jio World Convention Centre, Mumbai', category: 'conference', daysFromNow: 34, timeUtc: [4, 0], price: 7999, seats: 300, city: 'Mumbai', hours: 8,
+    description: 'Founders and engineers share how they ship AI products: case studies, live demos and a startup showcase in the evening.' },
+  { code: 'CITY-DERBY', name: 'City Derby: Mumbai Mariners vs Pune Peshwas', venue: 'DY Patil Stadium, Navi Mumbai', category: 'sports', daysFromNow: 9, timeUtc: [13, 0], price: 899, seats: 1200, city: 'Navi Mumbai', hours: 3,
+    description: 'The season\'s biggest football rivalry under the lights. Gates open two hours before kick-off.' },
+  { code: 'HILL-MARATHON', name: 'Western Ghats Half Marathon', venue: 'Lonavala Lake Start Line', category: 'sports', daysFromNow: 27, timeUtc: [0, 30], price: 1500, seats: 8, city: 'Lonavala', hours: 4,
+    description: 'A scenic 21 km route through the hills around Lonavala. Includes a timing chip, finisher medal and breakfast.' },
+  { code: 'HAMLET-RETOLD', name: 'Hamlet, Retold', venue: 'Prithvi Theatre, Mumbai', category: 'theatre', daysFromNow: 4, timeUtc: [13, 30], price: 750, seats: 120, city: 'Mumbai', hours: 2.5,
+    description: 'A modern, bilingual staging of Shakespeare\'s tragedy set in a Mumbai media family. Recommended for ages 12 and up.' },
+  { code: 'STANDUP-SAT', name: 'Stand-up Saturday', venue: 'The Habitat, Mumbai', category: 'comedy', daysFromNow: 11, timeUtc: [15, 0], price: 599, seats: 3, city: 'Mumbai', hours: 2,
+    description: 'Five comics, five fresh sets. Expect crowd work - front-row seats are at your own risk.' },
+  { code: 'POTTERY-101', name: 'Pottery for Beginners', venue: 'Clay Studio, Ahmedabad', category: 'workshop', daysFromNow: 16, timeUtc: [5, 30], price: 1800, seats: 15, city: 'Ahmedabad', hours: 3,
+    description: 'Learn to centre clay and throw your first bowls on the wheel. All materials provided; your pieces are fired and ready to collect a week later.' },
 ];
+
+function addHours(iso: string, hours: number): string {
+  return new Date(new Date(iso).getTime() + hours * 3_600_000).toISOString();
+}
 
 function startTime(now: Date, daysFromNow: number, [hours, minutes]: [number, number]): string {
   const date = new Date(now);
@@ -79,14 +95,20 @@ function addDemoEvents(db: Database, now: Date): number {
 
   for (const demo of DEMO_EVENTS) {
     if (events.findByCode(demo.code)) continue;
+    const startsAt = startTime(now, demo.daysFromNow, demo.timeUtc);
     events.create({
       code: demo.code,
       name: demo.name,
       venue: demo.venue,
       category: demo.category,
-      startsAt: startTime(now, demo.daysFromNow, demo.timeUtc),
+      startsAt,
       priceCents: Math.round(demo.price * 100),
       seatsAvailable: demo.seats,
+      description: demo.description,
+      imageUrl: null,
+      city: demo.city,
+      endsAt: addHours(startsAt, demo.hours),
+      source: null,
       createdAt: timestamp,
       updatedAt: timestamp,
     });

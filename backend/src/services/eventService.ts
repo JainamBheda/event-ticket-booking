@@ -4,7 +4,7 @@ import type { TransactionRunner } from '../db/transaction';
 import type { Event } from '../domain/event';
 import { ConflictError, NotFoundError, ValidationError } from '../errors';
 import type { CreateEventInput, UpdateEventInput } from '../http/validation/eventSchemas';
-import type { EventRepository, EventSearchCriteria } from '../repositories/eventRepository';
+import type { CityCount, EventRepository, EventSearchCriteria } from '../repositories/eventRepository';
 
 /**
  * Something that must happen, inside the same transaction, just before an event is deleted
@@ -33,19 +33,34 @@ export class EventService {
     return this.events.searchUpcoming(filters, this.clock.now().toISOString());
   }
 
+  /** Cities with upcoming events, busiest first (for browsing by city). */
+  upcomingCities(): CityCount[] {
+    return this.events.upcomingCities(this.clock.now().toISOString());
+  }
+
+  /** One event by id, including past ones (a booking can link to an event that has happened). */
+  get(id: number): Event {
+    return this.getOrThrow(id);
+  }
+
   create(input: CreateEventInput): Event {
     this.assertStartsInFuture(input.startsAt);
+    this.assertEndsAfterStart(input.startsAt, input.endsAt);
     this.assertCodeAvailable(input.code);
 
     const now = this.clock.now().toISOString();
     return this.withUniqueCodeGuard(input.code, () =>
-      this.events.create({ ...input, createdAt: now, updatedAt: now }),
+      this.events.create({ ...input, source: null, createdAt: now, updatedAt: now }),
     );
   }
 
   update(id: number, changes: UpdateEventInput): Event {
     const existing = this.getOrThrow(id);
     if (changes.startsAt !== undefined) this.assertStartsInFuture(changes.startsAt);
+    this.assertEndsAfterStart(
+      changes.startsAt ?? existing.startsAt,
+      changes.endsAt === undefined ? existing.endsAt : changes.endsAt,
+    );
     if (changes.code !== undefined) this.assertCodeAvailable(changes.code, id);
 
     const updatedAt = this.clock.now().toISOString();
@@ -83,6 +98,13 @@ export class EventService {
     if (new Date(startsAt) <= this.clock.now()) {
       const message = 'Start time must be in the future';
       throw new ValidationError(message, [{ field: 'startsAt', message }]);
+    }
+  }
+
+  private assertEndsAfterStart(startsAt: string, endsAt: string | null | undefined): void {
+    if (endsAt && new Date(endsAt) <= new Date(startsAt)) {
+      const message = 'End time must be after the start time';
+      throw new ValidationError(message, [{ field: 'endsAt', message }]);
     }
   }
 

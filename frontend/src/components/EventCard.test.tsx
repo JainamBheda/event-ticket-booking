@@ -1,10 +1,15 @@
-import { render, screen } from '@testing-library/react';
+import { render as renderInDom, screen } from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { MemoryRouter } from 'react-router';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { makeEvent } from '../test/fixtures';
 import { EventCard } from './EventCard';
 
 const now = new Date('2030-01-01T12:00:00.000Z');
+
+/** The card links to the event page, so it renders inside a router. */
+const render = (card: ReactElement) => renderInDom(<MemoryRouter>{card}</MemoryRouter>);
 
 describe('EventCard', () => {
   it('shows the event name, venue, price and seats left', () => {
@@ -23,7 +28,7 @@ describe('EventCard', () => {
     const onBook = vi.fn();
     render(<EventCard event={event} now={now} onBook={onBook} />);
 
-    const button = screen.getByRole('button', { name: /book/i });
+    const button = screen.getByRole('button', { name: /book now/i });
     await userEvent.click(button);
 
     expect(button).toBeEnabled();
@@ -44,5 +49,29 @@ describe('EventCard', () => {
 
     expect(screen.getByRole('button', { name: /book/i })).toBeDisabled();
     expect(screen.getByText('Event started')).toBeInTheDocument();
+  });
+
+  it('shows the poster, the city, and links to the event page', () => {
+    const event = makeEvent({
+      id: 7,
+      name: 'Rock Night',
+      venue: 'MMRDA Grounds',
+      city: 'Mumbai',
+      imageUrl: 'https://cdn.example/poster.jpg',
+    });
+
+    render(<EventCard event={event} now={now} onBook={vi.fn()} />);
+
+    expect(screen.getByRole('img', { name: 'Poster for Rock Night' })).toHaveAttribute('src', 'https://cdn.example/poster.jpg');
+    expect(screen.getByText('MMRDA Grounds, Mumbai')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Rock Night' })).toHaveAttribute('href', '/events/7');
+    expect(screen.getByRole('link', { name: 'Details for Rock Night' })).toHaveAttribute('href', '/events/7');
+  });
+
+  it('falls back to the category banner when there is no poster', () => {
+    render(<EventCard event={makeEvent({ imageUrl: null })} now={now} onBook={vi.fn()} />);
+
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    expect(screen.getByTestId('poster-fallback')).toBeInTheDocument();
   });
 });

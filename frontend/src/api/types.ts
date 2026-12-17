@@ -35,6 +35,14 @@ export interface EventItem {
   startsAt: string;
   price: number;
   seatsAvailable: number;
+  description: string | null;
+  /** Poster image URL. */
+  imageUrl: string | null;
+  city: string | null;
+  /** ISO 8601 UTC timestamp, after startsAt. */
+  endsAt: string | null;
+  /** The public listing an imported event came from (null for events created here). */
+  source: { name: string; url: string } | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -48,6 +56,16 @@ export interface EventInput {
   startsAt: string;
   price: number;
   seatsAvailable: number;
+  description?: string | null;
+  imageUrl?: string | null;
+  city?: string | null;
+  endsAt?: string | null;
+}
+
+/** A city with upcoming events. */
+export interface CityCount {
+  city: string;
+  events: number;
 }
 
 export type BookingStatus = 'confirmed' | 'cancelled';
@@ -69,6 +87,7 @@ export interface Booking {
 export interface EventFilters {
   name?: string;
   venue?: string;
+  city?: string;
   category?: EventCategory | '';
   from?: string;
   to?: string;

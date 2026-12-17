@@ -37,6 +37,11 @@ describe('POST /api/events (create event)', () => {
       startsAt: payload.startsAt,
       price: 49.99,
       seatsAvailable: 250,
+      description: null,
+      imageUrl: null,
+      city: null,
+      endsAt: null,
+      source: null,
       createdAt: expect.any(String),
       updatedAt: expect.any(String),
     });

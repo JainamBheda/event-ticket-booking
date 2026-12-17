@@ -3,6 +3,7 @@ import type {
   AuthResponse,
   Booking,
   CancelBookingResponse,
+  CityCount,
   EventFilters,
   EventInput,
   EventItem,
@@ -22,6 +23,8 @@ export const authApi = {
 
 export const eventsApi = {
   list: () => apiRequest<{ events: EventItem[] }>('/events').then((r) => r.events),
+  get: (id: number) => apiRequest<{ event: EventItem }>(`/events/${id}`).then((r) => r.event),
+  cities: () => apiRequest<{ cities: CityCount[] }>('/events/cities').then((r) => r.cities),
   search: (filters: EventFilters) =>
     apiRequest<{ events: EventItem[] }>('/events/search', { query: { ...filters } }).then((r) => r.events),
   create: (input: EventInput) =>

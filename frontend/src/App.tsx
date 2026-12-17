@@ -4,6 +4,7 @@ import { Layout } from './components/Layout';
 import { CustomerOnly, GuestOnly, RequireAdmin, RequireAuth } from './components/RouteGuards';
 import { ToastProvider } from './components/Toast';
 import { AdminPage } from './pages/AdminPage';
+import { EventDetailsPage } from './pages/EventDetailsPage';
 import { EventsPage } from './pages/EventsPage';
 import { LoginPage } from './pages/LoginPage';
 import { MyBookingsPage } from './pages/MyBookingsPage';
@@ -34,6 +35,7 @@ export function App() {
               <Route element={<Layout />}>
                 <Route element={<CustomerOnly />}>
                   <Route index element={<EventsPage />} />
+                  <Route path="/events/:id" element={<EventDetailsPage />} />
                   <Route path="/bookings" element={<MyBookingsPage />} />
                 </Route>
                 <Route path="/wallet" element={<WalletRoute />} />

@@ -4,6 +4,7 @@
 import { createApp } from './app';
 import { loadConfig } from './config';
 import { openDatabase } from './db/database';
+import { importRealEvents } from './importers/importRealEvents';
 
 const config = loadConfig();
 const db = openDatabase(config.databasePath);
@@ -19,6 +20,12 @@ const app = createApp({
 const server = app.listen(config.port, () => {
   console.log(`Event Booking API listening on http://localhost:${config.port} (db: ${config.databasePath})`);
   if (config.staticDir) console.log(`Serving the frontend from ${config.staticDir}`);
+  if (config.importEvents.onStart) {
+    // In the background, so the app is up straight away; imported events appear as they are saved.
+    importRealEvents(db, config.importEvents).catch((error: unknown) => {
+      console.error('Importing real events failed:', error);
+    });
+  }
 });
 
 function shutdown(signal: string): void {

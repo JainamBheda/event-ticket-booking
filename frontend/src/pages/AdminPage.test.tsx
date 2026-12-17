@@ -83,6 +83,10 @@ describe('AdminPage', () => {
         startsAt: new Date('2099-05-01T19:30').toISOString(),
         price: 999.5,
         seatsAvailable: 120,
+        endsAt: null,
+        city: null,
+        imageUrl: null,
+        description: null,
       }),
     );
     expect(await screen.findByRole('status')).toHaveTextContent(/created/i);

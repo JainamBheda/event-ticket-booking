@@ -1,7 +1,10 @@
+import { Link } from 'react-router';
 import type { EventItem } from '../api/types';
 import { CATEGORY_STYLES } from '../lib/categories';
+import { venueWithCity } from '../lib/eventDetails';
 import { getAvailability, type AvailabilityStatus } from '../lib/eventAvailability';
 import { formatDate, formatPrice, formatTime } from '../lib/format';
+import { EventPoster } from './EventPoster';
 import { CalendarIcon, ClockIcon, MapPinIcon, SeatIcon } from './icons';
 
 const AVAILABILITY_STYLES: Record<AvailabilityStatus, string> = {
@@ -18,7 +21,7 @@ interface EventCardProps {
   now?: Date;
 }
 
-/** One event in the grid. The Book button is disabled when the event is sold out or has started. */
+/** One event in the grid, linking to its page. The Book button is disabled when the event is sold out or has started. */
 export function EventCard({ event, onBook, now }: EventCardProps) {
   const style = CATEGORY_STYLES[event.category];
   const availability = getAvailability(event, now);
@@ -26,11 +29,9 @@ export function EventCard({ event, onBook, now }: EventCardProps) {
 
   return (
     <article className="card group flex flex-col overflow-hidden transition hover:-translate-y-0.5 hover:shadow-lg">
-      <div className={`relative h-28 bg-linear-to-br ${style.banner} p-4 text-paper-50`}>
-        <span className="absolute -right-2 -bottom-6 text-8xl opacity-25 transition group-hover:scale-110" aria-hidden="true">
-          {style.emoji}
-        </span>
-        <span className="inline-flex items-center gap-1 rounded-full bg-paper-50/15 px-2.5 py-1 text-xs font-semibold backdrop-blur">
+      <div className="relative h-40 overflow-hidden text-paper-50">
+        <EventPoster event={event} className="absolute inset-0 size-full transition duration-500 group-hover:scale-105" />
+        <span className="absolute top-3 left-3 inline-flex items-center gap-1 rounded-full bg-ink-950/60 px-2.5 py-1 text-xs font-semibold backdrop-blur">
           <span aria-hidden="true">{style.emoji}</span> {style.label}
         </span>
         <div className="absolute top-3 right-3 rounded-xl bg-paper-50 px-2.5 py-1 text-center text-ink-900 shadow">
@@ -43,14 +44,18 @@ export function EventCard({ event, onBook, now }: EventCardProps) {
 
       <div className="flex flex-1 flex-col gap-3 p-5">
         <div>
-          <h3 className="line-clamp-2 text-lg leading-snug font-bold text-ink-900">{event.name}</h3>
+          <h3 className="line-clamp-2 text-lg leading-snug font-bold text-ink-900">
+            <Link to={`/events/${event.id}`} className="hover:underline focus-visible:underline">
+              {event.name}
+            </Link>
+          </h3>
           <p className="mt-0.5 text-xs font-medium tracking-wide text-ink-400">{event.code}</p>
         </div>
 
         <ul className="space-y-1.5 text-sm text-ink-600">
           <li className="flex items-center gap-2">
             <MapPinIcon className="shrink-0 text-ink-400" />
-            <span className="truncate">{event.venue}</span>
+            <span className="truncate">{venueWithCity(event)}</span>
           </li>
           <li className="flex items-center gap-2">
             <CalendarIcon className="shrink-0 text-ink-400" />
@@ -77,15 +82,20 @@ export function EventCard({ event, onBook, now }: EventCardProps) {
           </span>
         </div>
 
-        <button
-          type="button"
-          className="btn-primary w-full"
-          disabled={!availability.bookable}
-          onClick={() => onBook(event)}
-          title={availability.bookable ? undefined : availability.label}
-        >
-          Book now
-        </button>
+        <div className="flex gap-2">
+          <Link to={`/events/${event.id}`} className="btn-secondary flex-1" aria-label={`Details for ${event.name}`}>
+            Details
+          </Link>
+          <button
+            type="button"
+            className="btn-primary flex-[2]"
+            disabled={!availability.bookable}
+            onClick={() => onBook(event)}
+            title={availability.bookable ? undefined : availability.label}
+          >
+            Book now
+          </button>
+        </div>
       </div>
     </article>
   );

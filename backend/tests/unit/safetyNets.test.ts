@@ -67,6 +67,11 @@ describe('BookingService with test doubles', () => {
     startsAt: '2030-06-01T10:00:00.000Z',
     priceCents: 1000,
     seatsAvailable: 5,
+    description: null,
+    imageUrl: null,
+    city: null,
+    endsAt: null,
+    source: null,
     createdAt: '2030-01-01T00:00:00.000Z',
     updatedAt: '2030-01-01T00:00:00.000Z',
   };

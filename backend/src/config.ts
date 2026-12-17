@@ -10,6 +10,32 @@ export interface AppConfig {
   corsOrigin: string | string[];
   /** Built frontend to serve next to the API (e.g. ../frontend/dist); undefined = API only. */
   staticDir: string | undefined;
+  /** Importing real upcoming events from public listings (see src/importers). */
+  importEvents: {
+    /** Import in the background each time the server starts. */
+    onStart: boolean;
+    /** City slugs, e.g. ["mumbai", "pune"]. */
+    cities: string[];
+    /** Most events taken from each listing page. */
+    perListing: number;
+  };
+}
+
+const DEFAULT_IMPORT_CITIES = ['mumbai', 'bengaluru', 'delhi', 'pune'];
+
+function parseBoolean(name: string, value: string | undefined, fallback: boolean): boolean {
+  if (value === undefined || value.trim() === '') return fallback;
+  if (/^(true|1|yes)$/i.test(value.trim())) return true;
+  if (/^(false|0|no)$/i.test(value.trim())) return false;
+  throw new Error(`${name} must be true or false, got "${value}"`);
+}
+
+function parseList(value: string | undefined, fallback: string[]): string[] {
+  const items = (value ?? '')
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+  return items.length === 0 ? fallback : items;
 }
 
 const DEV_JWT_SECRET = 'dev-only-insecure-secret-change-me';
@@ -47,5 +73,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     bcryptRounds: parseInteger('BCRYPT_ROUNDS', env.BCRYPT_ROUNDS, 10),
     corsOrigin: parseOrigins(env.CORS_ORIGIN),
     staticDir: env.STATIC_DIR?.trim() || undefined,
+    importEvents: {
+      onStart: parseBoolean('IMPORT_EVENTS_ON_START', env.IMPORT_EVENTS_ON_START, false),
+      cities: parseList(env.IMPORT_CITIES, DEFAULT_IMPORT_CITIES),
+      perListing: Math.max(1, parseInteger('IMPORT_PER_LISTING', env.IMPORT_PER_LISTING, 3)),
+    },
   };
 }

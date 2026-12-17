@@ -5,7 +5,10 @@ export type NewEvent = Omit<Event, 'id'>;
 
 /** Editable details of an event (seats change through dedicated operations). */
 export type EventChanges = Partial<
-  Pick<Event, 'code' | 'name' | 'venue' | 'category' | 'startsAt' | 'priceCents'>
+  Pick<
+    Event,
+    'code' | 'name' | 'venue' | 'category' | 'startsAt' | 'priceCents' | 'description' | 'imageUrl' | 'city' | 'endsAt'
+  >
 > & { updatedAt: string };
 
 /** Maps editable fields to their column names. */
@@ -16,13 +19,25 @@ const CHANGE_COLUMNS: Record<keyof EventChanges, string> = {
   category: 'category',
   startsAt: 'starts_at',
   priceCents: 'price_cents',
+  description: 'description',
+  imageUrl: 'image_url',
+  city: 'city',
+  endsAt: 'ends_at',
   updatedAt: 'updated_at',
 };
+
+/** A city with upcoming events, for browsing by city. */
+export interface CityCount {
+  city: string;
+  events: number;
+}
 
 /** Optional search criteria; every given criterion must match. */
 export interface EventSearchCriteria {
   name?: string;
   venue?: string;
+  /** Exact city, case-insensitive. */
+  city?: string;
   category?: EventCategory;
   /** Inclusive ISO date-time bounds on the start time. */
   from?: string;
@@ -40,8 +55,12 @@ function containsPattern(text: string): string {
 export interface EventRepository {
   findById(id: number): Event | undefined;
   findByCode(code: string): Event | undefined;
+  /** The event imported from this listing URL, if any. */
+  findBySourceUrl(url: string): Event | undefined;
   /** Upcoming events (after `nowIso`) matching all criteria, soonest first. */
   searchUpcoming(criteria: EventSearchCriteria, nowIso: string): Event[];
+  /** Cities that have upcoming events, busiest first. */
+  upcomingCities(nowIso: string): CityCount[];
   create(event: NewEvent): Event;
   update(id: number, changes: EventChanges): Event | undefined;
   delete(id: number): boolean;
@@ -63,6 +82,12 @@ interface EventRow {
   starts_at: string;
   price_cents: number;
   seats_available: number;
+  description: string | null;
+  image_url: string | null;
+  city: string | null;
+  ends_at: string | null;
+  source_name: string | null;
+  source_url: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -77,6 +102,11 @@ export function toEvent(row: EventRow): Event {
     startsAt: row.starts_at,
     priceCents: row.price_cents,
     seatsAvailable: row.seats_available,
+    description: row.description,
+    imageUrl: row.image_url,
+    city: row.city,
+    endsAt: row.ends_at,
+    source: row.source_name && row.source_url ? { name: row.source_name, url: row.source_url } : null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -97,6 +127,24 @@ export class SqliteEventRepository implements EventRepository {
     return row ? toEvent(row) : undefined;
   }
 
+  findBySourceUrl(url: string): Event | undefined {
+    const row = this.db.prepare('SELECT * FROM events WHERE source_url = ?').get(url) as EventRow | undefined;
+    return row ? toEvent(row) : undefined;
+  }
+
+  upcomingCities(nowIso: string): CityCount[] {
+    // "mumbai" and "Mumbai" are one city; MIN picks the capitalised spelling to show.
+    return this.db
+      .prepare(
+        `SELECT MIN(city) AS city, COUNT(*) AS events
+           FROM events
+          WHERE starts_at > ? AND city IS NOT NULL AND TRIM(city) <> ''
+          GROUP BY city COLLATE NOCASE
+          ORDER BY events DESC, city ASC`,
+      )
+      .all(nowIso) as unknown as CityCount[];
+  }
+
   searchUpcoming(criteria: EventSearchCriteria, nowIso: string): Event[] {
     const clauses = ['starts_at > ?'];
     const params: (string | number)[] = [nowIso];
@@ -108,6 +156,10 @@ export class SqliteEventRepository implements EventRepository {
     if (criteria.venue) {
       clauses.push("venue LIKE ? ESCAPE '\\'");
       params.push(containsPattern(criteria.venue));
+    }
+    if (criteria.city) {
+      clauses.push('city = ? COLLATE NOCASE');
+      params.push(criteria.city);
     }
     if (criteria.category) {
       clauses.push('category = ?');
@@ -140,8 +192,9 @@ export class SqliteEventRepository implements EventRepository {
     const result = this.db
       .prepare(
         `INSERT INTO events
-           (code, name, venue, category, starts_at, price_cents, seats_available, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           (code, name, venue, category, starts_at, price_cents, seats_available,
+            description, image_url, city, ends_at, source_name, source_url, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         event.code,
@@ -151,6 +204,12 @@ export class SqliteEventRepository implements EventRepository {
         event.startsAt,
         event.priceCents,
         event.seatsAvailable,
+        event.description,
+        event.imageUrl,
+        event.city,
+        event.endsAt,
+        event.source?.name ?? null,
+        event.source?.url ?? null,
         event.createdAt,
         event.updatedAt,
       );
@@ -162,7 +221,7 @@ export class SqliteEventRepository implements EventRepository {
       (field) => changes[field] !== undefined,
     );
     const assignments = fields.map((field) => `${CHANGE_COLUMNS[field]} = ?`).join(', ');
-    const values = fields.map((field) => changes[field] as string | number);
+    const values = fields.map((field) => changes[field] as string | number | null);
 
     this.db.prepare(`UPDATE events SET ${assignments} WHERE id = ?`).run(...values, id);
     return this.findById(id);

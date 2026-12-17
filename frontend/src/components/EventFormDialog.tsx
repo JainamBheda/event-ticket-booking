@@ -22,6 +22,10 @@ interface FormValues {
   venue: string;
   category: EventCategory;
   startsAt: string;
+  endsAt: string;
+  city: string;
+  imageUrl: string;
+  description: string;
   price: string;
   seatsAvailable: string;
 }
@@ -35,6 +39,10 @@ function initialValues(event?: EventItem): FormValues {
     venue: event?.venue ?? '',
     category: event?.category ?? 'concert',
     startsAt: event ? toLocalInputValue(event.startsAt) : '',
+    endsAt: event?.endsAt ? toLocalInputValue(event.endsAt) : '',
+    city: event?.city ?? '',
+    imageUrl: event?.imageUrl ?? '',
+    description: event?.description ?? '',
     price: event ? String(event.price) : '',
     seatsAvailable: '',
   };
@@ -50,6 +58,12 @@ function validate(values: FormValues, isCreate: boolean): FormErrors {
   if (!values.venue.trim()) errors.venue = 'Venue is required';
   if (!values.startsAt) errors.startsAt = 'Choose a date and time';
   else if (new Date(values.startsAt) <= new Date()) errors.startsAt = 'The event must start in the future';
+  if (values.endsAt && values.startsAt && new Date(values.endsAt) <= new Date(values.startsAt)) {
+    errors.endsAt = 'The event must end after it starts';
+  }
+  if (values.imageUrl.trim() && !/^https?:\/\/\S+$/i.test(values.imageUrl.trim())) {
+    errors.imageUrl = 'Use a web address starting with http:// or https://';
+  }
   const price = Number(values.price);
   if (values.price.trim() === '' || !Number.isFinite(price) || price < 0) {
     errors.price = 'Enter a price of 0 or more';
@@ -71,7 +85,8 @@ export function EventFormDialog({ event, onCreate, onUpdate, onClose }: EventFor
   const [serverError, setServerError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const set = (field: keyof FormValues) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+  const set =
+    (field: keyof FormValues) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     setValues((current) => ({ ...current, [field]: e.target.value }));
 
   async function handleSubmit(e: FormEvent) {
@@ -88,6 +103,11 @@ export function EventFormDialog({ event, onCreate, onUpdate, onClose }: EventFor
       category: values.category,
       startsAt: toIsoFromLocalInput(values.startsAt),
       price: Number(values.price),
+      // Blank optional details are sent as null, which also clears them on an edit.
+      endsAt: values.endsAt ? toIsoFromLocalInput(values.endsAt) : null,
+      city: values.city.trim() || null,
+      imageUrl: values.imageUrl.trim() || null,
+      description: values.description.trim() || null,
     };
 
     setSubmitting(true);
@@ -159,11 +179,26 @@ export function EventFormDialog({ event, onCreate, onUpdate, onClose }: EventFor
           </div>
 
           <div>
+            <label htmlFor="event-city" className="label">
+              City <span className="font-normal text-ink-400">(optional)</span>
+            </label>
+            <input {...field('city')} className="input" value={values.city} onChange={set('city')} placeholder="Mumbai" />
+          </div>
+
+          <div>
             <label htmlFor="event-startsAt" className="label">
               Date and time
             </label>
             <input {...field('startsAt')} type="datetime-local" className="input" value={values.startsAt} onChange={set('startsAt')} />
             <FieldMessage id="event-startsAt-error" message={errors.startsAt} />
+          </div>
+
+          <div>
+            <label htmlFor="event-endsAt" className="label">
+              Ends <span className="font-normal text-ink-400">(optional)</span>
+            </label>
+            <input {...field('endsAt')} type="datetime-local" className="input" value={values.endsAt} onChange={set('endsAt')} />
+            <FieldMessage id="event-endsAt-error" message={errors.endsAt} />
           </div>
 
           <div>
@@ -201,6 +236,37 @@ export function EventFormDialog({ event, onCreate, onUpdate, onClose }: EventFor
               <FieldMessage id="event-seatsAvailable-error" message={errors.seatsAvailable} />
             </div>
           )}
+        </div>
+
+        <div>
+          <label htmlFor="event-imageUrl" className="label">
+            Poster image URL <span className="font-normal text-ink-400">(optional)</span>
+          </label>
+          <input
+            {...field('imageUrl')}
+            type="url"
+            className="input"
+            value={values.imageUrl}
+            onChange={set('imageUrl')}
+            placeholder="https://..."
+          />
+          <FieldMessage id="event-imageUrl-error" message={errors.imageUrl} />
+        </div>
+
+        <div>
+          <label htmlFor="event-description" className="label">
+            Description <span className="font-normal text-ink-400">(optional)</span>
+          </label>
+          <textarea
+            {...field('description')}
+            rows={3}
+            maxLength={2000}
+            className="input"
+            value={values.description}
+            onChange={set('description')}
+            placeholder="What should people know about this event?"
+          />
+          <FieldMessage id="event-description-error" message={errors.description} />
         </div>
 
         {!isCreate && (

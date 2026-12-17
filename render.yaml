@@ -25,6 +25,9 @@ services:
         value: production
       - key: STATIC_DIR
         value: ../frontend/dist
+      # Each start also imports real upcoming events from District in the background (see README).
+      - key: IMPORT_EVENTS_ON_START
+        value: "true"
       - key: JWT_SECRET
         generateValue: true
       # Demo admin login, published in the README on purpose so reviewers can try the admin side.
