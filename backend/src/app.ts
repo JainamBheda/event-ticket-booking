@@ -12,9 +12,11 @@ import { createAdminRouter } from './http/routes/adminRoutes';
 import { createAuthRouter } from './http/routes/authRoutes';
 import { createBookingRouter } from './http/routes/bookingRoutes';
 import { createEventRouter } from './http/routes/eventRoutes';
+import { createHoldRouter } from './http/routes/holdRoutes';
 import { createWalletRouter } from './http/routes/walletRoutes';
 import { SqliteBookingRepository } from './repositories/bookingRepository';
 import { SqliteEventRepository } from './repositories/eventRepository';
+import { SqliteHoldRepository } from './repositories/holdRepository';
 import { SqliteUserRepository } from './repositories/userRepository';
 import { SqliteWalletRepository } from './repositories/walletRepository';
 import { AuthService } from './services/authService';
@@ -37,17 +39,28 @@ export interface AppDependencies {
   staticDir?: string | undefined;
 }
 
+/** The app plus the services the server process drives itself (e.g. background jobs). */
+export interface BuiltApp {
+  app: Express;
+  bookingService: BookingService;
+}
+
 /**
  * Builds the Express application and wires its dependencies (composition root).
  * Kept separate from `server.ts` so tests can exercise the app without opening a port.
  */
 export function createApp(deps: AppDependencies): Express {
+  return buildApp(deps).app;
+}
+
+export function buildApp(deps: AppDependencies): BuiltApp {
   const clock = deps.clock ?? systemClock;
 
   // Repositories (SQLite)
   const users = new SqliteUserRepository(deps.db);
   const events = new SqliteEventRepository(deps.db);
   const bookings = new SqliteBookingRepository(deps.db);
+  const holds = new SqliteHoldRepository(deps.db);
   const wallets = new SqliteWalletRepository(deps.db);
   const transaction = sqliteTransactionRunner(deps.db);
 
@@ -60,7 +73,7 @@ export function createApp(deps: AppDependencies): Express {
     tokens,
     clock,
   );
-  const bookingService = new BookingService(events, bookings, walletService, transaction, clock);
+  const bookingService = new BookingService(events, bookings, holds, walletService, transaction, clock);
   // Deleting an event first refunds its confirmed bookings (BookingService is a deletion hook).
   const eventService = new EventService(events, clock, transaction, [bookingService]);
 
@@ -76,6 +89,7 @@ export function createApp(deps: AppDependencies): Express {
   app.use('/api/auth', createAuthRouter(authService, authenticate));
   app.use('/api/events', createEventRouter(eventService, bookingService, authenticate));
   app.use('/api/bookings', createBookingRouter(bookingService, authenticate));
+  app.use('/api/holds', createHoldRouter(bookingService, authenticate));
   app.use('/api/wallet', createWalletRouter(walletService, authenticate));
   app.use('/api/admin', createAdminRouter(walletService, authenticate));
   if (deps.staticDir) {
@@ -84,5 +98,5 @@ export function createApp(deps: AppDependencies): Express {
 
   app.use(notFoundHandler);
   app.use(errorHandler);
-  return app;
+  return { app, bookingService };
 }

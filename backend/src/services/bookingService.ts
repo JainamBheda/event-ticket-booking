@@ -8,28 +8,120 @@ import {
   type BookingWithEvent,
 } from '../domain/booking';
 import { hasStarted, type Event, type TicketType } from '../domain/event';
+import { holdExpiry, type HoldDetails, type SeatHold } from '../domain/hold';
 import { ConflictError, ForbiddenError, NotFoundError } from '../errors';
 import type { BookingRepository } from '../repositories/bookingRepository';
 import type { EventRepository } from '../repositories/eventRepository';
+import type { HoldRepository } from '../repositories/holdRepository';
 import { eventNotFound, pickTicketType, type EventDeletionHook } from './eventService';
 import type { Payments } from './payments';
 
 /**
  * Booking rules:
  * - tickets are of one ticket type and must not exceed that type's seats; failed requests change nothing;
- * - at most 10 tickets per booking, and per customer per event across bookings;
+ * - at most 10 tickets per booking, and per customer per event across bookings and holds;
  * - events that have started can't be booked;
  * - the price is copied at booking time: total = ticket price x tickets;
  * - the total is paid up front (wallet); cancelling refunds it.
+ *
+ * Checkout can happen in two steps, as on real ticketing sites: `hold` keeps the chosen seats for
+ * 10 minutes at today's price, and `confirmHold` pays and turns them into a booking. Holds that are not
+ * paid in time expire and the seats go back on sale. `book` does both steps at once.
  */
 export class BookingService implements EventDeletionHook {
   constructor(
     private readonly events: EventRepository,
     private readonly bookings: BookingRepository,
+    private readonly holds: HoldRepository,
     private readonly payments: Payments,
     private readonly transaction: TransactionRunner,
     private readonly clock: Clock,
   ) {}
+
+  /**
+   * Keeps `tickets` seats of a ticket type for the user for 10 minutes while they pay, at the current
+   * price. Same checks as booking. Starting a new checkout for an event replaces the user's earlier hold.
+   */
+  hold(userId: number, eventId: number, tickets: number, ticketTypeId?: number): HoldDetails {
+    this.releaseExpiredHolds();
+    return this.transaction(() => {
+      const now = this.clock.now();
+      for (const previous of this.holds.findActive(userId, eventId)) this.giveBack(previous, 'released');
+
+      const event = this.events.findById(eventId);
+      if (!event) throw eventNotFound();
+      const type = pickTicketType(event, ticketTypeId, 'Choose a ticket type (ticketTypeId) for this event');
+      this.assertBookable(event, type, tickets, now);
+      this.assertWithinCustomerLimit(userId, eventId, tickets);
+      if (!this.events.reserveSeats(type.id, tickets)) throw insufficientSeats(event, type);
+
+      const hold = this.holds.create({
+        userId,
+        eventId,
+        ticketTypeId: type.id,
+        tickets,
+        unitPriceCents: type.priceCents,
+        createdAt: now.toISOString(),
+        expiresAt: holdExpiry(now),
+      });
+      return { ...hold, ticketTypeName: type.name, event: summariseEvent(event) };
+    });
+  }
+
+  /**
+   * Pays for a hold and turns it into a confirmed booking at the held price. If payment fails
+   * (e.g. not enough money) nothing changes and the hold stays, so the user can top up and retry.
+   */
+  confirmHold(userId: number, holdId: number): BookingDetails {
+    this.releaseExpiredHolds();
+    return this.transaction(() => {
+      const now = this.clock.now();
+      const hold = this.ownHold(userId, holdId);
+      if (hold.status === 'expired' || (hold.status === 'active' && hold.expiresAt <= now.toISOString())) {
+        throw new ConflictError(
+          'Your seats were held for 10 minutes and have been released. Please choose your tickets again.',
+          'HOLD_EXPIRED',
+        );
+      }
+      if (hold.status === 'confirmed') {
+        throw new ConflictError('These tickets have already been paid for', 'HOLD_ALREADY_CONFIRMED');
+      }
+      if (hold.status === 'released') {
+        throw new ConflictError('These seats were released. Please choose your tickets again.', 'HOLD_RELEASED');
+      }
+
+      const event = this.events.findById(hold.eventId);
+      const type = event?.ticketTypes.find((candidate) => candidate.id === hold.ticketTypeId);
+      if (!event || !type) throw eventNotFound();
+      if (hasStarted(event, now)) {
+        throw new ConflictError('This event has already started and can no longer be booked', 'EVENT_ALREADY_STARTED');
+      }
+
+      const booking = this.recordPaidBooking(userId, event, type, hold.tickets, hold.unitPriceCents, now);
+      // The seats were taken when held, so they only change hands here.
+      if (!this.holds.close(hold.id, 'confirmed', booking.id)) {
+        throw new ConflictError('These tickets have already been paid for', 'HOLD_ALREADY_CONFIRMED');
+      }
+      return booking;
+    });
+  }
+
+  /** Gives up a hold, putting its seats back on sale. Releasing a hold that is already closed does nothing. */
+  releaseHold(userId: number, holdId: number): void {
+    this.transaction(() => {
+      const hold = this.ownHold(userId, holdId);
+      if (hold.status !== 'active') return;
+      this.giveBack(hold, hold.expiresAt <= this.clock.now().toISOString() ? 'expired' : 'released');
+    });
+  }
+
+  /** Puts the seats of holds that ran out of time back on sale. Returns how many holds expired. */
+  releaseExpiredHolds(): number {
+    return this.transaction(() => {
+      const expired = this.holds.findExpired(this.clock.now().toISOString());
+      return expired.filter((hold) => this.giveBack(hold, 'expired')).length;
+    });
+  }
 
   /**
    * Books `tickets` (1..10, validated at the HTTP boundary) of a ticket type for a user and charges the
@@ -37,6 +129,7 @@ export class BookingService implements EventDeletionHook {
    * transaction: if payment fails, nothing changes.
    */
   book(userId: number, eventId: number, tickets: number, ticketTypeId?: number): BookingDetails {
+    this.releaseExpiredHolds();
     return this.transaction(() => {
       const now = this.clock.now();
       const event = this.events.findById(eventId);
@@ -48,28 +141,53 @@ export class BookingService implements EventDeletionHook {
       if (!this.events.reserveSeats(type.id, tickets)) {
         throw insufficientSeats(event, type);
       }
-
-      const totalPriceCents = type.priceCents * tickets;
-      const booking = this.bookings.create({
-        userId,
-        eventId,
-        ticketTypeId: type.id,
-        ticketTypeName: type.name,
-        tickets,
-        unitPriceCents: type.priceCents,
-        totalPriceCents,
-        status: 'confirmed',
-        bookedAt: now.toISOString(),
-        cancelledAt: null,
-      });
-      this.payments.chargeForBooking({
-        userId,
-        bookingId: booking.id,
-        amountCents: totalPriceCents,
-        description: `Payment for ${tickets} x ${event.name}${typeLabel(event, type)} (${event.code})`,
-      });
-      return this.withCancellability({ ...booking, event: summariseEvent(event) }, now);
+      return this.recordPaidBooking(userId, event, type, tickets, type.priceCents, now);
     });
+  }
+
+  /** Stores a confirmed booking for seats already taken, and charges the user's wallet for it. */
+  private recordPaidBooking(
+    userId: number,
+    event: Event,
+    type: TicketType,
+    tickets: number,
+    unitPriceCents: number,
+    now: Date,
+  ): BookingDetails {
+    const totalPriceCents = unitPriceCents * tickets;
+    const booking = this.bookings.create({
+      userId,
+      eventId: event.id,
+      ticketTypeId: type.id,
+      ticketTypeName: type.name,
+      tickets,
+      unitPriceCents,
+      totalPriceCents,
+      status: 'confirmed',
+      bookedAt: now.toISOString(),
+      cancelledAt: null,
+    });
+    this.payments.chargeForBooking({
+      userId,
+      bookingId: booking.id,
+      amountCents: totalPriceCents,
+      description: `Payment for ${tickets} x ${event.name}${typeLabel(event, type)} (${event.code})`,
+    });
+    return this.withCancellability({ ...booking, event: summariseEvent(event) }, now);
+  }
+
+  private ownHold(userId: number, holdId: number): SeatHold {
+    const hold = this.holds.findById(holdId);
+    // Someone else's hold is reported as missing, so hold ids reveal nothing.
+    if (!hold || hold.userId !== userId) throw new NotFoundError('Seat hold not found', 'HOLD_NOT_FOUND');
+    return hold;
+  }
+
+  /** Closes an active hold and puts its seats back. False if another request closed it first. */
+  private giveBack(hold: SeatHold, outcome: 'released' | 'expired'): boolean {
+    if (!this.holds.close(hold.id, outcome)) return false;
+    this.events.increaseSeats(hold.ticketTypeId, hold.tickets);
+    return true;
   }
 
   /** The user's bookings, newest first. */
@@ -147,9 +265,9 @@ export class BookingService implements EventDeletionHook {
     }
   }
 
-  /** Stops one customer buying up an event: at most 10 tickets each, across all their bookings. */
+  /** Stops one customer buying up an event: at most 10 tickets each, across their bookings and holds. */
   private assertWithinCustomerLimit(userId: number, eventId: number, tickets: number): void {
-    const held = this.bookings.ticketsHeldBy(userId, eventId);
+    const held = this.bookings.ticketsHeldBy(userId, eventId) + this.holds.ticketsHeldBy(userId, eventId);
     if (held + tickets <= MAX_TICKETS_PER_CUSTOMER) return;
     const left = MAX_TICKETS_PER_CUSTOMER - held;
     throw new ConflictError(

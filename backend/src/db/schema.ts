@@ -129,8 +129,38 @@ UPDATE bookings
 `;
 
 /**
+ * Version 5: seat holds. Choosing tickets takes the seats from their ticket type for a few minutes
+ * while the customer pays; paying turns the hold into a booking, and unpaid holds give the seats back.
+ * Holds are kept with their outcome so a late payment gets a clear "expired" answer.
+ */
+const SEAT_HOLDS_SCHEMA = `
+CREATE TABLE IF NOT EXISTS seat_holds (
+  id               INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id          INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  event_id         INTEGER NOT NULL REFERENCES events (id) ON DELETE CASCADE,
+  ticket_type_id   INTEGER NOT NULL REFERENCES ticket_types (id) ON DELETE CASCADE,
+  tickets          INTEGER NOT NULL CHECK (tickets > 0),
+  unit_price_cents INTEGER NOT NULL CHECK (unit_price_cents >= 0),
+  status           TEXT    NOT NULL DEFAULT 'active'
+                           CHECK (status IN ('active', 'confirmed', 'released', 'expired')),
+  booking_id       INTEGER REFERENCES bookings (id) ON DELETE SET NULL,
+  created_at       TEXT    NOT NULL,
+  expires_at       TEXT    NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_seat_holds_active ON seat_holds (status, expires_at);
+CREATE INDEX IF NOT EXISTS idx_seat_holds_user_event ON seat_holds (user_id, event_id, status);
+`;
+
+/**
  * Ordered schema migrations. The database's `PRAGMA user_version` records how many have
  * been applied, so existing database files are upgraded in place on start-up.
  * Never edit a released migration - append a new one.
  */
-export const MIGRATIONS: readonly string[] = [BASE_SCHEMA, WALLET_SCHEMA, EVENT_DETAILS_SCHEMA, TICKET_TYPES_SCHEMA];
+export const MIGRATIONS: readonly string[] = [
+  BASE_SCHEMA,
+  WALLET_SCHEMA,
+  EVENT_DETAILS_SCHEMA,
+  TICKET_TYPES_SCHEMA,
+  SEAT_HOLDS_SCHEMA,
+];

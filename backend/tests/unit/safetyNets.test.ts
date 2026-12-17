@@ -7,6 +7,7 @@ import type { Event } from '../../src/domain/event';
 import { errorHandler } from '../../src/http/middleware/errorHandler';
 import type { BookingRepository } from '../../src/repositories/bookingRepository';
 import type { EventRepository } from '../../src/repositories/eventRepository';
+import type { HoldRepository } from '../../src/repositories/holdRepository';
 import { BookingService } from '../../src/services/bookingService';
 import type { Payments } from '../../src/services/payments';
 import { TestClock } from '../helpers/testApp';
@@ -58,6 +59,7 @@ describe('errorHandler', () => {
 });
 
 describe('BookingService with test doubles', () => {
+  const noHolds = { findExpired: () => [], ticketsHeldBy: () => 0 } as unknown as HoldRepository;
   const event: Event = {
     id: 1,
     code: 'EVT-1',
@@ -85,7 +87,7 @@ describe('BookingService with test doubles', () => {
     } as unknown as EventRepository;
     const bookings = { create: vi.fn(), ticketsHeldBy: () => 0 } as unknown as BookingRepository;
     const payments = fakePayments();
-    const service = new BookingService(events, bookings, payments, (work) => work(), new TestClock());
+    const service = new BookingService(events, bookings, noHolds, payments, (work) => work(), new TestClock());
 
     expect(() => service.book(7, event.id, 2)).toThrow(expect.objectContaining({ code: 'INSUFFICIENT_SEATS' }));
     expect(bookings.create).not.toHaveBeenCalled();
@@ -115,7 +117,7 @@ describe('BookingService with test doubles', () => {
       markCancelled: () => false,
     } as unknown as BookingRepository;
     const payments = fakePayments();
-    const service = new BookingService(events, bookings, payments, (work) => work(), new TestClock());
+    const service = new BookingService(events, bookings, noHolds, payments, (work) => work(), new TestClock());
 
     expect(() => service.cancel(7, booking.id)).toThrow(
       expect.objectContaining({ code: 'BOOKING_ALREADY_CANCELLED' }),

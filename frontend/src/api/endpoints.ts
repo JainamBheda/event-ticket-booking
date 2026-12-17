@@ -8,6 +8,7 @@ import type {
   EventInput,
   EventItem,
   EventUpdate,
+  SeatHold,
   Revenue,
   TopUpResponse,
   User,
@@ -33,6 +34,12 @@ export const eventsApi = {
   update: (id: number, changes: EventUpdate) =>
     apiRequest<{ event: EventItem }>(`/events/${id}`, { method: 'PUT', body: changes }).then((r) => r.event),
   remove: (id: number) => apiRequest<void>(`/events/${id}`, { method: 'DELETE' }),
+  /** Step 1 of checkout: keeps the seats for a few minutes while the user pays (see holdsApi). */
+  hold: (id: number, tickets: number, ticketTypeId?: number) =>
+    apiRequest<{ hold: SeatHold }>(`/events/${id}/hold`, { method: 'POST', body: { tickets, ticketTypeId } }).then(
+      (r) => r.hold,
+    ),
+  /** Holds and pays in one go. */
   book: (id: number, tickets: number, ticketTypeId?: number) =>
     apiRequest<{ booking: Booking }>(`/events/${id}/book`, { method: 'POST', body: { tickets, ticketTypeId } }).then(
       (r) => r.booking,
@@ -42,6 +49,13 @@ export const eventsApi = {
       method: 'POST',
       body: { seats, ticketTypeId },
     }).then((r) => r.event),
+};
+
+/** Step 2 of checkout: pay for held seats, or give them back. */
+export const holdsApi = {
+  confirm: (id: number) =>
+    apiRequest<{ booking: Booking }>(`/holds/${id}/confirm`, { method: 'POST' }).then((r) => r.booking),
+  release: (id: number) => apiRequest<void>(`/holds/${id}`, { method: 'DELETE' }),
 };
 
 export const bookingsApi = {

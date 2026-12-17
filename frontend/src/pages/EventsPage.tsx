@@ -6,7 +6,7 @@ import { BookingDialog } from '../components/BookingDialog';
 import { EventCard } from '../components/EventCard';
 import { EMPTY_FILTERS, EventFilters, hasActiveFilters, type FilterValues } from '../components/EventFilters';
 import { errorMessage, FormError } from '../components/FormError';
-import { useBookTickets } from '../booking/useBookTickets';
+import { useCheckout } from '../booking/useCheckout';
 import { localDayBoundary } from '../lib/format';
 import { useWallet } from '../wallet/WalletContext';
 
@@ -68,7 +68,7 @@ export function EventsPage() {
     setSelected(null);
     void load(applied);
   }, [applied, load]);
-  const bookTickets = useBookTickets(reload);
+  const checkout = useCheckout(reload);
 
   const firstName = user?.name.split(' ')[0];
 
@@ -142,7 +142,9 @@ export function EventsPage() {
         <BookingDialog
           event={selected}
           walletBalance={wallet.balance}
-          onConfirm={(tickets, ticketTypeId) => bookTickets(selected, tickets, ticketTypeId)}
+          onHold={(tickets, ticketTypeId) => checkout.hold(selected, tickets, ticketTypeId)}
+          onPay={(hold) => checkout.pay(selected, hold)}
+          onRelease={checkout.release}
           onClose={() => setSelected(null)}
         />
       )}

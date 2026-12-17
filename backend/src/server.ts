@@ -1,14 +1,14 @@
 /**
  * Process entry point: loads config, opens the SQLite file and starts listening.
  */
-import { createApp } from './app';
+import { buildApp } from './app';
 import { loadConfig } from './config';
 import { openDatabase } from './db/database';
 import { importRealEvents } from './importers/importRealEvents';
 
 const config = loadConfig();
 const db = openDatabase(config.databasePath);
-const app = createApp({
+const { app, bookingService } = buildApp({
   db,
   jwtSecret: config.jwtSecret,
   jwtExpiresIn: config.jwtExpiresIn,
@@ -16,6 +16,17 @@ const app = createApp({
   corsOrigin: config.corsOrigin,
   staticDir: config.staticDir,
 });
+
+/** Unpaid seat holds go back on sale once their 10 minutes are up (requests also tidy them up as they go). */
+const HOLD_SWEEP_MS = 30_000;
+const holdSweeper = setInterval(() => {
+  try {
+    bookingService.releaseExpiredHolds();
+  } catch (error) {
+    console.error('Releasing expired seat holds failed:', error);
+  }
+}, HOLD_SWEEP_MS);
+holdSweeper.unref();
 
 const server = app.listen(config.port, () => {
   console.log(`Event Booking API listening on http://localhost:${config.port} (db: ${config.databasePath})`);
@@ -30,6 +41,7 @@ const server = app.listen(config.port, () => {
 
 function shutdown(signal: string): void {
   console.log(`${signal} received, shutting down...`);
+  clearInterval(holdSweeper);
   server.close(() => {
     db.close();
     process.exit(0);

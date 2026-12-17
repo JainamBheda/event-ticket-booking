@@ -1,5 +1,6 @@
 import type { BookingDetails } from '../domain/booking';
 import type { Event } from '../domain/event';
+import type { HoldDetails } from '../domain/hold';
 import { fromCents } from '../domain/money';
 import type { PlatformTransaction, WalletTransaction, WalletTransactionType } from '../domain/wallet';
 import { toCsv } from './csv';
@@ -87,6 +88,22 @@ export function presentBooking(booking: BookingDetails) {
     cancelledAt: booking.cancelledAt,
     canCancel: booking.canCancel,
     event: booking.event,
+  };
+}
+
+/** Shapes a seat hold for its customer. */
+export function presentHold(hold: HoldDetails) {
+  return {
+    id: hold.id,
+    eventId: hold.eventId,
+    ticketType: { id: hold.ticketTypeId, name: hold.ticketTypeName },
+    tickets: hold.tickets,
+    unitPrice: fromCents(hold.unitPriceCents),
+    totalPrice: fromCents(hold.unitPriceCents * hold.tickets),
+    status: hold.status,
+    createdAt: hold.createdAt,
+    expiresAt: hold.expiresAt,
+    event: hold.event,
   };
 }
 

@@ -1,7 +1,8 @@
 import type { Express } from 'express';
-import { createApp } from '../../src/app';
+import { buildApp } from '../../src/app';
 import type { Clock } from '../../src/clock';
 import { openDatabase, type Database } from '../../src/db/database';
+import type { BookingService } from '../../src/services/bookingService';
 
 /** "Now" for every test, so date rules (past events, cancellation cut-off) are deterministic. */
 export const TEST_NOW = new Date('2030-01-01T12:00:00.000Z');
@@ -29,6 +30,8 @@ export interface TestContext {
   app: Express;
   db: Database;
   clock: TestClock;
+  /** For driving background jobs (e.g. releasing expired holds) directly. */
+  bookingService: BookingService;
 }
 
 /**
@@ -38,12 +41,12 @@ export interface TestContext {
 export function createTestContext(): TestContext {
   const db = openDatabase(':memory:');
   const clock = new TestClock();
-  const app = createApp({
+  const { app, bookingService } = buildApp({
     db,
     clock,
     jwtSecret: TEST_JWT_SECRET,
     jwtExpiresIn: '1h',
     bcryptRounds: 4,
   });
-  return { app, db, clock };
+  return { app, db, clock, bookingService };
 }

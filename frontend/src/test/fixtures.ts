@@ -1,4 +1,4 @@
-import type { Booking, EventItem, Revenue, WalletTransaction } from '../api/types';
+import type { Booking, EventItem, Revenue, SeatHold, WalletTransaction } from '../api/types';
 
 let sequence = 0;
 
@@ -57,6 +57,34 @@ export function makeBooking(overrides: Partial<Booking> = {}): Booking {
 }
 
 /** A wallet ledger entry (top-up by default); override any field. */
+/** A 10-minute seat hold on `event` (by default its first ticket type). */
+export function makeHold(event: EventItem, overrides: Partial<SeatHold> = {}): SeatHold {
+  sequence += 1;
+  const type = event.ticketTypes[0];
+  const tickets = overrides.tickets ?? 1;
+  const unitPrice = overrides.unitPrice ?? type.price;
+  return {
+    id: sequence,
+    eventId: event.id,
+    ticketType: { id: type.id, name: type.name },
+    tickets,
+    unitPrice,
+    totalPrice: unitPrice * tickets,
+    status: 'active',
+    createdAt: '2030-01-01T10:00:00.000Z',
+    expiresAt: '2030-01-01T10:10:00.000Z',
+    event: {
+      id: event.id,
+      code: event.code,
+      name: event.name,
+      venue: event.venue,
+      category: event.category,
+      startsAt: event.startsAt,
+    },
+    ...overrides,
+  };
+}
+
 export function makeWalletTransaction(overrides: Partial<WalletTransaction> = {}): WalletTransaction {
   sequence += 1;
   return {

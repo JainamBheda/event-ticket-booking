@@ -1,8 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { authApi, eventsApi, walletApi } from '../api/endpoints';
-import { makeBooking, makeEvent } from '../test/fixtures';
+import { authApi, eventsApi, holdsApi, walletApi } from '../api/endpoints';
+import { makeBooking, makeEvent, makeHold } from '../test/fixtures';
 import { regularUser, renderApp } from '../test/render';
 
 vi.mock('../api/endpoints');
@@ -93,28 +93,34 @@ describe('EventsPage', () => {
     expect(await screen.findByText(/no events found/i)).toBeInTheDocument();
   });
 
-  it('books tickets and refreshes the list', async () => {
-    vi.mocked(eventsApi.book).mockResolvedValue(makeBooking({ tickets: 1, unitPrice: 1499, totalPrice: 1499 }));
+  it('holds the seats, takes payment and refreshes the list', async () => {
+    const hold = makeHold(rockNight);
+    vi.mocked(eventsApi.hold).mockResolvedValue(hold);
+    vi.mocked(holdsApi.confirm).mockResolvedValue(makeBooking({ tickets: 1, unitPrice: 1499, totalPrice: 1499 }));
     renderApp('/', { user: regularUser });
     const card = (await screen.findByRole('heading', { name: 'Rock Night' })).closest('article')!;
 
     await userEvent.click(within(card).getByRole('button', { name: /book/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /continue to payment/i }));
     await userEvent.click(await screen.findByRole('button', { name: /confirm booking/i }));
 
-    expect(eventsApi.book).toHaveBeenCalledWith(rockNight.id, 1, rockNight.ticketTypes[0].id);
+    expect(eventsApi.hold).toHaveBeenCalledWith(rockNight.id, 1, rockNight.ticketTypes[0].id);
+    expect(holdsApi.confirm).toHaveBeenCalledWith(hold.id);
     expect(await screen.findByRole('status')).toHaveTextContent(/booked 1 ticket for rock night/i);
     expect(screen.getByRole('status')).toHaveTextContent(/₹1,499 paid from your wallet/i);
     await waitFor(() => expect(eventsApi.list).toHaveBeenCalledTimes(2));
   });
 
   it('refreshes the wallet balance after paying for a booking', async () => {
-    vi.mocked(eventsApi.book).mockResolvedValue(makeBooking({ tickets: 1 }));
+    vi.mocked(eventsApi.hold).mockResolvedValue(makeHold(rockNight));
+    vi.mocked(holdsApi.confirm).mockResolvedValue(makeBooking({ tickets: 1 }));
     renderApp('/', { user: regularUser });
     expect(await screen.findByRole('link', { name: 'Wallet balance ₹5,000' })).toBeInTheDocument();
     vi.mocked(walletApi.get).mockResolvedValue({ balance: 3501, transactions: [] });
     const card = screen.getByRole('heading', { name: 'Rock Night' }).closest('article')!;
 
     await userEvent.click(within(card).getByRole('button', { name: /book/i }));
+    await userEvent.click(await screen.findByRole('button', { name: /continue to payment/i }));
     await userEvent.click(await screen.findByRole('button', { name: /confirm booking/i }));
 
     expect(await screen.findByRole('link', { name: 'Wallet balance ₹3,501' })).toBeInTheDocument();
@@ -129,7 +135,7 @@ describe('EventsPage', () => {
     await userEvent.click(within(card).getByRole('button', { name: /book/i }));
 
     const dialog = await screen.findByRole('dialog', { name: 'Rock Night' });
-    expect(within(dialog).getByRole('button', { name: /confirm booking/i })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: /continue to payment/i })).toBeDisabled();
     await userEvent.click(within(dialog).getByRole('link', { name: /add money/i }));
     expect(await screen.findByRole('heading', { name: /my wallet/i })).toBeInTheDocument();
   });

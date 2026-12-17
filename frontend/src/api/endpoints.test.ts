@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { adminApi, authApi, bookingsApi, eventsApi, walletApi } from './endpoints';
+import { adminApi, authApi, bookingsApi, eventsApi, holdsApi, walletApi } from './endpoints';
 
 /** Records each request and answers with `body`. */
 function stubFetch(body: unknown, status = 200) {
@@ -66,6 +66,18 @@ describe('API endpoints', () => {
     fetchMock = stubFetch(undefined, 204);
     await eventsApi.remove(9);
     expect(lastCall(fetchMock)).toMatchObject({ url: '/api/events/9', method: 'DELETE' });
+
+    fetchMock = stubFetch({ hold: { id: 5 } });
+    await expect(eventsApi.hold(9, 2, 7)).resolves.toEqual({ id: 5 });
+    expect(lastCall(fetchMock)).toMatchObject({ url: '/api/events/9/hold', method: 'POST', body: { tickets: 2, ticketTypeId: 7 } });
+
+    fetchMock = stubFetch({ booking: { id: 3 } });
+    await expect(holdsApi.confirm(5)).resolves.toEqual({ id: 3 });
+    expect(lastCall(fetchMock)).toMatchObject({ url: '/api/holds/5/confirm', method: 'POST' });
+
+    fetchMock = stubFetch(undefined, 204);
+    await holdsApi.release(5);
+    expect(lastCall(fetchMock)).toMatchObject({ url: '/api/holds/5', method: 'DELETE' });
 
     fetchMock = stubFetch({ booking: { id: 3 } });
     await expect(eventsApi.book(9, 2, 7)).resolves.toEqual({ id: 3 });

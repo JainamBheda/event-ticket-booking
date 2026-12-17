@@ -2,7 +2,7 @@ import { Router, type RequestHandler } from 'express';
 import type { BookingService } from '../../services/bookingService';
 import type { EventService } from '../../services/eventService';
 import { requireAdmin } from '../middleware/requireAdmin';
-import { presentBooking, presentEvent } from '../presenters';
+import { presentBooking, presentEvent, presentHold } from '../presenters';
 import { currentUser } from '../requestContext';
 import { bookTicketsSchema } from '../validation/bookingSchemas';
 import {
@@ -61,6 +61,14 @@ export function createEventRouter(
     const { tickets, ticketTypeId } = parseOrThrow(bookTicketsSchema, req.body ?? {});
     const booking = bookingService.book(currentUser(req).id, eventId, tickets, ticketTypeId);
     res.status(201).json({ booking: presentBooking(booking) });
+  });
+
+  // Step 1 of checkout: keep the seats for 10 minutes while the customer pays (see /api/holds).
+  router.post('/:id/hold', (req, res) => {
+    const eventId = parseId(req.params.id, 'Event id');
+    const { tickets, ticketTypeId } = parseOrThrow(bookTicketsSchema, req.body ?? {});
+    const hold = bookingService.hold(currentUser(req).id, eventId, tickets, ticketTypeId);
+    res.status(201).json({ hold: presentHold(hold) });
   });
 
   router.post('/:id/add-seats', requireAdmin, (req, res) => {

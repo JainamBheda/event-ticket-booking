@@ -2,8 +2,8 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/client';
-import { authApi, eventsApi, walletApi } from '../api/endpoints';
-import { makeBooking, makeEvent } from '../test/fixtures';
+import { authApi, eventsApi, holdsApi, walletApi } from '../api/endpoints';
+import { makeBooking, makeEvent, makeHold } from '../test/fixtures';
 import { regularUser, renderApp } from '../test/render';
 
 vi.mock('../api/endpoints');
@@ -57,15 +57,18 @@ describe('EventDetailsPage', () => {
   });
 
   it('books tickets from the event page', async () => {
-    vi.mocked(eventsApi.book).mockResolvedValue(makeBooking({ tickets: 2, totalPrice: 3000 }));
+    vi.mocked(eventsApi.hold).mockResolvedValue(makeHold(concert, { tickets: 2 }));
+    vi.mocked(holdsApi.confirm).mockResolvedValue(makeBooking({ tickets: 2, totalPrice: 3000 }));
     renderApp('/events/42', { user: regularUser });
 
     await userEvent.click(await screen.findByRole('button', { name: /book tickets/i }));
     const dialog = await screen.findByRole('dialog');
     await userEvent.click(within(dialog).getByRole('button', { name: /add a ticket/i }));
-    await userEvent.click(within(dialog).getByRole('button', { name: /pay/i }));
+    await userEvent.click(within(dialog).getByRole('button', { name: /continue to payment/i }));
+    await userEvent.click(await within(dialog).findByRole('button', { name: /pay/i }));
 
-    await waitFor(() => expect(eventsApi.book).toHaveBeenCalledWith(42, 2, expect.any(Number)));
+    await waitFor(() => expect(holdsApi.confirm).toHaveBeenCalled());
+    expect(eventsApi.hold).toHaveBeenCalledWith(42, 2, expect.any(Number));
     expect(await screen.findByRole('status')).toHaveTextContent(/booked 2 tickets/i);
     await waitFor(() => expect(eventsApi.get).toHaveBeenCalledTimes(2));
   });

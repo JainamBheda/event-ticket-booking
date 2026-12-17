@@ -111,6 +111,23 @@ export interface Booking {
   event: Pick<EventItem, 'id' | 'code' | 'name' | 'venue' | 'category' | 'startsAt'>;
 }
 
+/**
+ * Seats kept for the user for a few minutes while they pay (step 1 of checkout).
+ * Confirming pays for them at `unitPrice`; after `expiresAt` they go back on sale.
+ */
+export interface SeatHold {
+  id: number;
+  eventId: number;
+  ticketType: { id: number; name: string };
+  tickets: number;
+  unitPrice: number;
+  totalPrice: number;
+  status: 'active' | 'confirmed' | 'released' | 'expired';
+  createdAt: string;
+  expiresAt: string;
+  event: Booking['event'];
+}
+
 export interface EventFilters {
   name?: string;
   venue?: string;

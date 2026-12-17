@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { eventsApi } from '../api/endpoints';
 import type { EventItem } from '../api/types';
-import { useBookTickets } from '../booking/useBookTickets';
+import { useCheckout } from '../booking/useCheckout';
 import { BookingDialog } from '../components/BookingDialog';
 import { EventPoster } from '../components/EventPoster';
 import { errorMessage, FormError } from '../components/FormError';
@@ -38,7 +38,7 @@ export function EventDetailsPage() {
     setBooking(false);
     void load();
   }, [load]);
-  const bookTickets = useBookTickets(reload);
+  const checkout = useCheckout(reload);
 
   if (error) {
     return (
@@ -146,7 +146,9 @@ export function EventDetailsPage() {
         <BookingDialog
           event={event}
           walletBalance={wallet.balance}
-          onConfirm={(tickets, ticketTypeId) => bookTickets(event, tickets, ticketTypeId)}
+          onHold={(tickets, ticketTypeId) => checkout.hold(event, tickets, ticketTypeId)}
+          onPay={(hold) => checkout.pay(event, hold)}
+          onRelease={checkout.release}
           onClose={() => setBooking(false)}
         />
       )}
