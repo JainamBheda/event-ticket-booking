@@ -108,6 +108,16 @@ export interface Booking {
   bookedAt: string;
   cancelledAt: string | null;
   canCancel: boolean;
+  /**
+   * The refund policy: everything back up to 48 hours before the event, half until 2 hours before,
+   * then cancelling closes. `refundPercent`/`refundAmount` are what cancelling now gives back.
+   */
+  cancellation: {
+    refundPercent: number;
+    refundAmount: number;
+    fullRefundUntil: string;
+    closesAt: string;
+  };
   event: Pick<EventItem, 'id' | 'code' | 'name' | 'venue' | 'category' | 'startsAt'>;
 }
 
@@ -171,6 +181,8 @@ export interface CancelBookingResponse {
   booking: Booking;
   /** How much went back to the wallet (0 if the booking was never paid for). */
   refund: number;
+  /** The share of the price refunded under the cancellation policy. */
+  refundPercent: number;
 }
 
 /** A payment or refund as the platform sees it: + money in (payment), - money out (refund). */

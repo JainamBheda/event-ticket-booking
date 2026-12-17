@@ -35,11 +35,12 @@ export function MyBookingsPage() {
 
   async function cancelBooking() {
     if (!toCancel) return;
-    const { refund } = await bookingsApi.cancel(toCancel.id);
+    const { refund, refundPercent } = await bookingsApi.cancel(toCancel.id);
     const released = `${toCancel.tickets} ticket${toCancel.tickets === 1 ? ' has' : 's have'} been released`;
+    const share = refundPercent < 100 ? ` (${refundPercent}%)` : '';
     toast.success(
       refund > 0
-        ? `Booking cancelled. ${released} and ${formatMoney(refund)} refunded to your wallet.`
+        ? `Booking cancelled. ${released} and ${formatMoney(refund)}${share} refunded to your wallet.`
         : `Booking cancelled. ${released}.`,
     );
     setToCancel(null);
@@ -111,6 +112,22 @@ export function MyBookingsPage() {
             <strong className="text-ink-900">{toCancel.event.name}</strong> on{' '}
             {formatDateTime(toCancel.event.startsAt)} ({formatPrice(toCancel.totalPrice)}) will be released.
             This can't be undone.
+          </p>
+          <p className="mt-3 rounded-xl bg-paper-100 px-3.5 py-2.5" data-testid="refund-preview">
+            {toCancel.cancellation.refundPercent === 100 ? (
+              <>
+                You'll get the full <strong className="text-ink-900">{formatPrice(toCancel.cancellation.refundAmount)}</strong>{' '}
+                back in your wallet.
+              </>
+            ) : (
+              <>
+                The event is less than 48 hours away, so you'll get{' '}
+                <strong className="text-ink-900">
+                  {toCancel.cancellation.refundPercent}% ({formatPrice(toCancel.cancellation.refundAmount)})
+                </strong>{' '}
+                back in your wallet.
+              </>
+            )}
           </p>
         </ConfirmDialog>
       )}

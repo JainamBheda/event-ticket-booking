@@ -17,8 +17,8 @@ export function createBookingRouter(bookingService: BookingService, authenticate
 
   router.post('/:id/cancel', (req, res) => {
     const bookingId = parseId(req.params.id, 'Booking id');
-    const { booking, refundedCents } = bookingService.cancel(currentUser(req).id, bookingId);
-    res.json({ booking: presentBooking(booking), refund: fromCents(refundedCents) });
+    const { booking, refundedCents, refundPercent } = bookingService.cancel(currentUser(req).id, bookingId);
+    res.json({ booking: presentBooking(booking), refund: fromCents(refundedCents), refundPercent });
   });
 
   return router;

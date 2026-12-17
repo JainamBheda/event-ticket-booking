@@ -8,14 +8,27 @@ interface BookingCardProps {
   onCancel: (booking: Booking) => void;
 }
 
+function hasStarted(booking: Booking): boolean {
+  return new Date(booking.event.startsAt).getTime() <= Date.now();
+}
+
 function statusBadge(booking: Booking): { label: string; className: string } {
   if (booking.status === 'cancelled') {
     return { label: 'Cancelled', className: 'bg-paper-200 text-ink-500 ring-paper-300' };
   }
-  if (!booking.canCancel) {
+  if (hasStarted(booking)) {
     return { label: 'Event started', className: 'bg-ink-50 text-ink-600 ring-ink-100' };
   }
   return { label: 'Confirmed', className: 'bg-ink-900 text-paper-50 ring-ink-900' };
+}
+
+/** One line on what cancelling would give back, for bookings that are still upcoming. */
+function refundNote(booking: Booking): string | null {
+  if (booking.status !== 'confirmed' || hasStarted(booking)) return null;
+  const { refundPercent, refundAmount, fullRefundUntil } = booking.cancellation;
+  if (!booking.canCancel) return 'Cancellation closed (2 hours before the event)';
+  if (refundPercent === 100) return `Full refund if cancelled before ${formatDateTime(fullRefundUntil)}`;
+  return `Cancel now for a ${refundPercent}% refund (${formatPrice(refundAmount)})`;
 }
 
 /** One booking, styled like a ticket stub. Cancel is offered only while the server allows it. */
@@ -23,6 +36,7 @@ export function BookingCard({ booking, onCancel }: BookingCardProps) {
   const style = CATEGORY_STYLES[booking.event.category];
   const badge = statusBadge(booking);
   const muted = booking.status === 'cancelled';
+  const note = refundNote(booking);
 
   return (
     <article className={`card flex flex-col overflow-hidden sm:flex-row ${muted ? 'opacity-75' : ''}`}>
@@ -65,6 +79,7 @@ export function BookingCard({ booking, onCancel }: BookingCardProps) {
           <p className="text-xs text-ink-400">
             Booking #{booking.id} - booked {formatDateTime(booking.bookedAt)}
           </p>
+          {note && <p className="text-xs font-medium text-ink-600">{note}</p>}
         </div>
 
         <div className="flex items-center justify-between gap-4 sm:flex-col sm:items-end">

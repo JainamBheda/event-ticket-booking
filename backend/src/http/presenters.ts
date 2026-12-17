@@ -1,4 +1,4 @@
-import type { BookingDetails } from '../domain/booking';
+import { shareOf, type BookingDetails } from '../domain/booking';
 import type { Event } from '../domain/event';
 import type { HoldDetails } from '../domain/hold';
 import { fromCents } from '../domain/money';
@@ -87,6 +87,13 @@ export function presentBooking(booking: BookingDetails) {
     bookedAt: booking.bookedAt,
     cancelledAt: booking.cancelledAt,
     canCancel: booking.canCancel,
+    cancellation: {
+      // What cancelling now would give back (0 when it can't be cancelled).
+      refundPercent: booking.cancellation.refundPercent,
+      refundAmount: fromCents(shareOf(booking.totalPriceCents, booking.cancellation.refundPercent)),
+      fullRefundUntil: booking.cancellation.fullRefundUntil,
+      closesAt: booking.cancellation.closesAt,
+    },
     event: booking.event,
   };
 }

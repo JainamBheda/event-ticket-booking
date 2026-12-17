@@ -1,6 +1,8 @@
 import type { Clock } from '../clock';
 import type { TransactionRunner } from '../db/transaction';
 import {
+  CANCELLATION_CUTOFF_HOURS,
+  cancellationTerms,
   isCancellable,
   MAX_TICKETS_PER_CUSTOMER,
   summariseEvent,
@@ -22,7 +24,9 @@ import type { Payments } from './payments';
  * - at most 10 tickets per booking, and per customer per event across bookings and holds;
  * - events that have started can't be booked;
  * - the price is copied at booking time: total = ticket price x tickets;
- * - the total is paid up front (wallet); cancelling refunds it.
+ * - the total is paid up front (wallet); cancelling refunds all of it up to 48 hours before the event,
+ *   half of it until 2 hours before, and is closed after that (see `cancellationTerms`);
+ * - when the organiser deletes an upcoming event, every booking is refunded in full.
  *
  * Checkout can happen in two steps, as on real ticketing sites: `hold` keeps the chosen seats for
  * 10 minutes at today's price, and `confirmHold` pays and turns them into a booking. Holds that are not
@@ -197,11 +201,14 @@ export class BookingService implements EventDeletionHook {
   }
 
   /**
-   * Cancels a booking: only its owner may do so, only before the event starts, and only once.
-   * The booking is kept (status "cancelled"), its tickets go back to the event's seats and
-   * the amount paid goes back to the wallet (reported as `refundedCents`).
+   * Cancels a booking: only its owner may do so, only until 2 hours before the event starts, and only once.
+   * The booking is kept (status "cancelled"), its tickets go back on sale and the refund the policy allows
+   * (all of it up to 48 hours before, half after that) goes back to the wallet.
    */
-  cancel(userId: number, bookingId: number): { booking: BookingDetails; refundedCents: number } {
+  cancel(
+    userId: number,
+    bookingId: number,
+  ): { booking: BookingDetails; refundedCents: number; refundPercent: number } {
     return this.transaction(() => {
       const now = this.clock.now();
       const booking = this.bookings.findById(bookingId);
@@ -216,19 +223,28 @@ export class BookingService implements EventDeletionHook {
           'EVENT_ALREADY_STARTED',
         );
       }
+      const { refundPercent } = cancellationTerms(booking.event.startsAt, now);
+      if (refundPercent === 0) {
+        throw new ConflictError(
+          `Bookings can't be cancelled in the last ${CANCELLATION_CUTOFF_HOURS} hours before the event`,
+          'CANCELLATION_CLOSED',
+        );
+      }
 
       // Conditional update: a concurrent cancel of the same booking can only succeed once.
       if (!this.bookings.markCancelled(bookingId, now.toISOString())) throw alreadyCancelled();
       const ticketTypeId = booking.ticketTypeId ?? this.events.findById(booking.eventId)?.ticketTypes[0]?.id;
       if (ticketTypeId !== undefined) this.events.increaseSeats(ticketTypeId, booking.tickets);
+      const share = refundPercent === 100 ? '' : ` (${refundPercent}%)`;
       const refundedCents = this.payments.refundBooking({
         userId: booking.userId,
         bookingId,
-        description: `Refund for cancelled booking #${bookingId}: ${booking.event.name}`,
+        percent: refundPercent,
+        description: `Refund${share} for cancelled booking #${bookingId}: ${booking.event.name}`,
       });
 
       const cancelled: BookingWithEvent = { ...booking, status: 'cancelled', cancelledAt: now.toISOString() };
-      return { booking: this.withCancellability(cancelled, now), refundedCents };
+      return { booking: this.withCancellability(cancelled, now), refundedCents, refundPercent };
     });
   }
 
@@ -280,7 +296,9 @@ export class BookingService implements EventDeletionHook {
   }
 
   private withCancellability(booking: BookingWithEvent, now: Date): BookingDetails {
-    return { ...booking, canCancel: isCancellable(booking, now) };
+    const canCancel = isCancellable(booking, now);
+    const terms = cancellationTerms(booking.event.startsAt, now);
+    return { ...booking, canCancel, cancellation: { ...terms, refundPercent: canCancel ? terms.refundPercent : 0 } };
   }
 }
 

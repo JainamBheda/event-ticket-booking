@@ -11,7 +11,7 @@ const upcoming = makeBooking({ tickets: 2, totalPrice: 2998, canCancel: true });
 upcoming.event.name = 'Rock Night';
 const cancelled = makeBooking({ status: 'cancelled', cancelledAt: '2030-01-02T00:00:00.000Z', canCancel: false });
 cancelled.event.name = 'Old Play';
-const started = makeBooking({ canCancel: false });
+const started = makeBooking({ canCancel: false, cancellation: { refundPercent: 0, refundAmount: 0, fullRefundUntil: '2019-12-30T10:00:00.000Z', closesAt: '2020-01-01T08:00:00.000Z' } });
 started.event.name = 'Started Match';
 started.event.startsAt = '2020-01-01T10:00:00.000Z';
 
@@ -50,6 +50,7 @@ describe('MyBookingsPage', () => {
     vi.mocked(bookingsApi.cancel).mockResolvedValue({
       booking: { ...upcoming, status: 'cancelled', canCancel: false },
       refund: 2998,
+      refundPercent: 100,
     });
     renderApp('/bookings', { user: regularUser });
     await screen.findByRole('heading', { name: 'Rock Night' });
@@ -65,10 +66,51 @@ describe('MyBookingsPage', () => {
     await waitFor(() => expect(walletApi.get).toHaveBeenCalledTimes(2));
   });
 
+  it('shows the refund up front, and a partial refund within 48 hours of the event', async () => {
+    const soon = makeBooking({
+      totalPrice: 3000,
+      cancellation: { refundPercent: 50, refundAmount: 1500, fullRefundUntil: '2030-01-01T00:00:00.000Z', closesAt: '2099-02-01T16:30:00.000Z' },
+    });
+    soon.event.name = 'Tomorrow Gig';
+    vi.mocked(bookingsApi.mine).mockResolvedValue([upcoming, soon]);
+    vi.mocked(bookingsApi.cancel).mockResolvedValue({
+      booking: { ...soon, status: 'cancelled', canCancel: false },
+      refund: 1500,
+      refundPercent: 50,
+    });
+    renderApp('/bookings', { user: regularUser });
+    await screen.findByRole('heading', { name: 'Tomorrow Gig' });
+
+    expect(within(cardFor('Rock Night')).getByText(/full refund if cancelled before/i)).toBeInTheDocument();
+    expect(within(cardFor('Tomorrow Gig')).getByText(/50% refund \(₹1,500\)/i)).toBeInTheDocument();
+    await userEvent.click(within(cardFor('Tomorrow Gig')).getByRole('button', { name: /cancel/i }));
+    const dialog = await screen.findByRole('dialog', { name: /cancel this booking/i });
+    expect(within(dialog).getByTestId('refund-preview')).toHaveTextContent(/50% \(₹1,500\) back in your wallet/i);
+    await userEvent.click(within(dialog).getByRole('button', { name: /yes, cancel/i }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent(/₹1,500 \(50%\) refunded/i);
+  });
+
+  it('says when cancelling has closed shortly before the event', async () => {
+    const closing = makeBooking({
+      canCancel: false,
+      cancellation: { refundPercent: 0, refundAmount: 0, fullRefundUntil: '2030-01-01T00:00:00.000Z', closesAt: '2030-01-02T00:00:00.000Z' },
+    });
+    closing.event.name = 'Tonight Show';
+    vi.mocked(bookingsApi.mine).mockResolvedValue([closing]);
+    renderApp('/bookings', { user: regularUser });
+
+    const card = cardFor((await screen.findByRole('heading', { name: 'Tonight Show' })).textContent!);
+    expect(within(card).getByText('Confirmed')).toBeInTheDocument();
+    expect(within(card).getByText(/cancellation closed/i)).toBeInTheDocument();
+    expect(within(card).queryByRole('button', { name: /cancel/i })).not.toBeInTheDocument();
+  });
+
   it('does not promise a refund when nothing was paid', async () => {
     vi.mocked(bookingsApi.cancel).mockResolvedValue({
       booking: { ...upcoming, status: 'cancelled', canCancel: false },
       refund: 0,
+      refundPercent: 100,
     });
     renderApp('/bookings', { user: regularUser });
     await screen.findByRole('heading', { name: 'Rock Night' });

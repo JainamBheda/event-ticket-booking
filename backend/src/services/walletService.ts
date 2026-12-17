@@ -1,5 +1,6 @@
 import type { Clock } from '../clock';
 import type { TransactionRunner } from '../db/transaction';
+import { shareOf } from '../domain/booking';
 import { formatRupees } from '../domain/money';
 import type { PlatformRevenue, PlatformTransaction, Wallet, WalletTransaction } from '../domain/wallet';
 import { NotFoundError, PaymentRequiredError } from '../errors';
@@ -62,15 +63,25 @@ export class WalletService implements Payments {
     });
   }
 
-  refundBooking({ userId, bookingId, description }: { userId: number; bookingId: number; description: string }): number {
+  refundBooking({
+    userId,
+    bookingId,
+    description,
+    percent = 100,
+  }: {
+    userId: number;
+    bookingId: number;
+    description: string;
+    percent?: number;
+  }): number {
     return this.transaction(() => {
-      // Refund exactly what is still held, so a booking is never refunded twice and
+      // Refund from exactly what is still held, so a booking is never refunded twice and
       // bookings made before wallets existed (never paid) get nothing back.
-      const heldCents = this.wallets.netPaidForBooking(bookingId);
-      if (heldCents <= 0) return 0;
-      const balanceCents = this.wallets.credit(userId, heldCents);
-      this.record(userId, bookingId, 'refund', heldCents, balanceCents, description);
-      return heldCents;
+      const refundCents = shareOf(this.wallets.netPaidForBooking(bookingId), percent);
+      if (refundCents <= 0) return 0;
+      const balanceCents = this.wallets.credit(userId, refundCents);
+      this.record(userId, bookingId, 'refund', refundCents, balanceCents, description);
+      return refundCents;
     });
   }
 

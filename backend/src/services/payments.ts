@@ -12,6 +12,9 @@ export interface Payments {
     description: string;
   }): void;
 
-  /** Returns whatever is still held for the booking to the user. Returns the amount refunded. */
-  refundBooking(refund: { userId: number; bookingId: number; description: string }): number;
+  /**
+   * Returns `percent` (default 100) of what is still held for the booking to the user; the rest stays
+   * with the platform. Returns the amount refunded.
+   */
+  refundBooking(refund: { userId: number; bookingId: number; description: string; percent?: number }): number;
 }

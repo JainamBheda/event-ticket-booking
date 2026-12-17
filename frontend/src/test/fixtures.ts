@@ -44,6 +44,12 @@ export function makeBooking(overrides: Partial<Booking> = {}): Booking {
     bookedAt: '2030-01-01T10:00:00.000Z',
     cancelledAt: null,
     canCancel: true,
+    cancellation: {
+      refundPercent: 100,
+      refundAmount: overrides.totalPrice ?? 2998,
+      fullRefundUntil: '2099-01-30T18:30:00.000Z',
+      closesAt: '2099-02-01T16:30:00.000Z',
+    },
     event: {
       id: event.id,
       code: event.code,

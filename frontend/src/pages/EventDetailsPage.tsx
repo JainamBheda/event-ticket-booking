@@ -138,6 +138,10 @@ export function EventDetailsPage() {
             >
               <TicketIcon /> Book tickets
             </button>
+            <div className="border-t border-paper-200 pt-3 text-xs text-ink-500">
+              <p className="font-semibold text-ink-700">Cancellation policy</p>
+              <p>Full refund up to 48 hours before the event, 50% up to 2 hours before. Max 10 tickets per person.</p>
+            </div>
           </div>
         </aside>
       </div>

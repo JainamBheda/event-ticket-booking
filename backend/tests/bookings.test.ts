@@ -49,6 +49,12 @@ describe('POST /api/events/:id/book', () => {
       bookedAt: TEST_NOW.toISOString(),
       cancelledAt: null,
       canCancel: true,
+      cancellation: {
+        refundPercent: 100,
+        refundAmount: 99.98,
+        fullRefundUntil: new Date(new Date(event.startsAt).getTime() - 48 * 3600_000).toISOString(),
+        closesAt: new Date(new Date(event.startsAt).getTime() - 2 * 3600_000).toISOString(),
+      },
       event: {
         id: event.id,
         code: event.code,
@@ -350,6 +356,75 @@ describe('POST /api/bookings/:id/cancel', () => {
     expect(response.status).toBe(409);
     expect(response.body.error.code).toBe('EVENT_ALREADY_STARTED');
     expect(seatsOf(ctx, event.id)).toBe(7);
+  });
+
+  describe('refund policy', () => {
+    async function balance(): Promise<number> {
+      return (await request(ctx.app).get('/api/wallet').set(...bearer(owner.token))).body.balance;
+    }
+
+    it('tells the customer what cancelling gives back, and until when', async () => {
+      const mine = await request(ctx.app).get('/api/bookings/me').set(...bearer(owner.token));
+
+      expect(mine.body.bookings[0].cancellation).toEqual({
+        refundPercent: 100,
+        refundAmount: 149.97,
+        fullRefundUntil: '2030-01-08T10:00:00.000Z',
+        closesAt: '2030-01-10T08:00:00.000Z',
+      });
+    });
+
+    it('refunds everything up to 48 hours before the event', async () => {
+      ctx.clock.set('2030-01-08T09:59:59.999Z');
+
+      const response = await cancel(owner.token);
+
+      expect(response.body).toMatchObject({ refund: 149.97, refundPercent: 100 });
+      expect(await balance()).toBe(100_000);
+    });
+
+    it('refunds half from 48 hours before, and the platform keeps the rest', async () => {
+      ctx.clock.set('2030-01-08T10:00:00.000Z');
+      const before = await request(ctx.app).get('/api/bookings/me').set(...bearer(owner.token));
+      expect(before.body.bookings[0].cancellation).toMatchObject({ refundPercent: 50, refundAmount: 74.99 });
+
+      const response = await cancel(owner.token);
+
+      expect(response.status).toBe(200);
+      expect(response.body).toMatchObject({ refund: 74.99, refundPercent: 50 });
+      expect(await balance()).toBe(99_925.02);
+      expect(seatsOf(ctx, event.id)).toBe(10);
+      const wallet = await request(ctx.app).get('/api/wallet').set(...bearer(owner.token));
+      expect(wallet.body.transactions[0].description).toContain('Refund (50%)');
+      const revenue = await request(ctx.app).get('/api/admin/revenue').set(...bearer(admin.token));
+      expect(revenue.body).toMatchObject({ collected: 149.97, refunded: 74.99, balance: 74.98 });
+    });
+
+    it('closes cancellation 2 hours before the event', async () => {
+      ctx.clock.set('2030-01-10T08:00:00.000Z');
+
+      const response = await cancel(owner.token);
+      const mine = await request(ctx.app).get('/api/bookings/me').set(...bearer(owner.token));
+
+      expect(response.status).toBe(409);
+      expect(response.body.error).toMatchObject({
+        code: 'CANCELLATION_CLOSED',
+        message: "Bookings can't be cancelled in the last 2 hours before the event",
+      });
+      expect(seatsOf(ctx, event.id)).toBe(7);
+      expect(mine.body.bookings[0]).toMatchObject({
+        canCancel: false,
+        cancellation: { refundPercent: 0, refundAmount: 0 },
+      });
+    });
+
+    it('refunds everything when the organiser cancels the event, however late', async () => {
+      ctx.clock.set('2030-01-10T09:00:00.000Z');
+
+      await request(ctx.app).delete(`/api/events/${event.id}`).set(...bearer(admin.token));
+
+      expect(await balance()).toBe(100_000);
+    });
   });
 
   it('returns 404 for a booking that does not exist', async () => {
