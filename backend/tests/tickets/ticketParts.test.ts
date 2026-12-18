@@ -1,4 +1,5 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { createServer, type AddressInfo, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -117,6 +118,27 @@ describe('createMailer', () => {
     expect(smtp.delivers).toBe(true);
     expect(local).toBeInstanceOf(OutboxMailer);
     expect(local.delivers).toBe(false);
+  });
+});
+
+describe('SmtpMailer', () => {
+  it("gives up instead of hanging when the mail server never answers (e.g. a blocked port)", async () => {
+    const sockets: Socket[] = [];
+    const silent = createServer((socket) => sockets.push(socket)); // accepts connections, never says hello
+    await new Promise<void>((resolve) => silent.listen(0, '127.0.0.1', resolve));
+    const { port } = silent.address() as AddressInfo;
+    const mailer = new SmtpMailer(
+      'a@example.com',
+      { host: '127.0.0.1', port, secure: false, user: 'u', pass: 'p' },
+      { connect: 300, greeting: 300, idle: 300 },
+    );
+
+    try {
+      await expect(mailer.send(ticketEmail('asha@example.com', ticket, Buffer.from('%PDF')))).rejects.toThrow(/greeting|timeout/i);
+    } finally {
+      for (const socket of sockets) socket.destroy();
+      await new Promise((resolve) => silent.close(resolve));
+    }
   });
 });
 

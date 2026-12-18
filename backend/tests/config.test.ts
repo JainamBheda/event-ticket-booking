@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadConfig } from '../src/config';
+import { loadConfig, mailWarnings } from '../src/config';
 
 describe('loadConfig', () => {
   it('uses sensible development defaults', () => {
@@ -81,6 +81,28 @@ describe('loadConfig', () => {
       outboxDir: './data/outbox',
     });
     expect(loadConfig({ SMTP_HOST: 'smtp.example.com' }).mail.smtp).toMatchObject({ port: 587, secure: false });
+  });
+
+  describe('mailWarnings', () => {
+    const smtp = (env: Record<string, string>) => loadConfig({ SMTP_HOST: 'smtp-relay.brevo.com', ...env }).mail;
+
+    it('has nothing to say when mail stays local or SMTP is fully set up', () => {
+      expect(mailWarnings(loadConfig({}).mail, {})).toEqual([]);
+      expect(mailWarnings(smtp({ SMTP_USER: 'me', SMTP_PASS: 'key', SMTP_PORT: '2525' }), { RENDER: 'true' })).toEqual([]);
+    });
+
+    it('warns when the SMTP login or password is missing', () => {
+      expect(mailWarnings(smtp({ SMTP_PASS: 'key' }), {})).toEqual([expect.stringContaining('SMTP_USER is not')]);
+      expect(mailWarnings(smtp({ SMTP_USER: 'me' }), {})).toEqual([expect.stringContaining('SMTP_PASS is not')]);
+    });
+
+    it("warns on Render when the port is one that Render's free instances block", () => {
+      const ok = { SMTP_USER: 'me', SMTP_PASS: 'key' };
+
+      expect(mailWarnings(smtp(ok), { RENDER: 'true' })).toEqual([expect.stringContaining('SMTP_PORT=2525')]);
+      expect(mailWarnings(smtp({ ...ok, SMTP_PORT: '465' }), { RENDER: 'true' })).toEqual([expect.stringContaining('port 465')]);
+      expect(mailWarnings(smtp(ok), {})).toEqual([]);
+    });
   });
 
   it('imports real events only when asked, for the configured cities', () => {

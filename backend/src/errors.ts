@@ -58,3 +58,10 @@ export class ConflictError extends AppError {
     super(409, code, message);
   }
 }
+
+/** 502 - a service the app relies on (such as the mail server) failed, so the request could not be completed. */
+export class UpstreamError extends AppError {
+  constructor(message: string, code = 'UPSTREAM_ERROR') {
+    super(502, code, message);
+  }
+}

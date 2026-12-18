@@ -149,6 +149,25 @@ describe('e-tickets', () => {
       expect(ctx.mailer.sent).toHaveLength(2);
     });
 
+    it('says clearly when the mail server fails, and logs the reason for whoever runs the app', async () => {
+      const { body } = await book();
+      await ctx.ticketService.settled();
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      ctx.mailer.failWith = new Error('Mail command failed: 502 5.7.0 Please authenticate first');
+
+      const response = await request(ctx.app).post(`/api/bookings/${body.booking.id}/send-ticket`).set(...bearer(user.token));
+
+      expect(response.status).toBe(502);
+      expect(response.body.error).toEqual({
+        code: 'EMAIL_FAILED',
+        message: 'The email service is not working right now. Download the e-ticket instead, or try again later.',
+      });
+      expect(logged).toHaveBeenCalledWith(
+        expect.stringContaining(`booking #${body.booking.id}`),
+        expect.objectContaining({ message: expect.stringContaining('Please authenticate first') }),
+      );
+    });
+
     it("refuses other people's bookings", async () => {
       const { body } = await book();
       const other = await registerUser(ctx);

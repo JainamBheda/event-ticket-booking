@@ -31,6 +31,31 @@ export interface MailConfig {
   outboxDir: string;
 }
 
+/** Ports that Render's free instances block for outgoing traffic (SMTP). */
+const RENDER_BLOCKED_SMTP_PORTS = [25, 465, 587];
+
+/**
+ * Mistakes in the mail settings that would only show up later, as a failed ticket email.
+ * The server logs these at startup so they are found before a customer finds them.
+ */
+export function mailWarnings(mail: MailConfig, env: NodeJS.ProcessEnv = process.env): string[] {
+  const { smtp } = mail;
+  if (!smtp) return [];
+  const warnings: string[] = [];
+  if (!smtp.user) {
+    warnings.push('SMTP_HOST is set but SMTP_USER is not, so emails are sent without logging in; most mail services refuse that.');
+  } else if (!smtp.pass) {
+    warnings.push('SMTP_USER is set but SMTP_PASS is not, so logging in to the mail server will fail.');
+  }
+  if (env.RENDER && RENDER_BLOCKED_SMTP_PORTS.includes(smtp.port)) {
+    warnings.push(
+      `Render's free instances block outgoing mail on port ${smtp.port}. If ticket emails time out, ` +
+        'set SMTP_PORT=2525 (if your mail service offers it, as Brevo does).',
+    );
+  }
+  return warnings;
+}
+
 const DEFAULT_IMPORT_CITIES = ['mumbai', 'bengaluru', 'delhi', 'pune'];
 
 function parseBoolean(name: string, value: string | undefined, fallback: boolean): boolean {

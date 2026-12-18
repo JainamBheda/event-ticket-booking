@@ -2,7 +2,7 @@
  * Process entry point: loads config, opens the SQLite file and starts listening.
  */
 import { buildApp } from './app';
-import { loadConfig } from './config';
+import { loadConfig, mailWarnings } from './config';
 import { openDatabase } from './db/database';
 import { importRealEvents } from './importers/importRealEvents';
 import { createMailer } from './tickets/mailer';
@@ -39,6 +39,7 @@ const server = app.listen(config.port, () => {
       ? `Ticket emails go out through ${config.mail.smtp.host}`
       : `Ticket emails are saved to ${config.mail.outboxDir} (set SMTP_HOST to send them)`,
   );
+  for (const warning of mailWarnings(config.mail)) console.warn(`Warning: ${warning}`);
   if (config.importEvents.onStart) {
     // In the background, so the app is up straight away; imported events appear as they are saved.
     importRealEvents(db, config.importEvents).catch((error: unknown) => {

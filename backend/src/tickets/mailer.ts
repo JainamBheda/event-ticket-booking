@@ -17,6 +17,12 @@ export interface Mailer {
   send(message: MailMessage): Promise<void>;
 }
 
+/**
+ * How long to wait for the mail server before giving up, in milliseconds. Nodemailer's own defaults wait minutes,
+ * which leaves a customer staring at a spinner when the server can't be reached (e.g. a blocked port).
+ */
+export const SMTP_TIMEOUTS = { connect: 10_000, greeting: 10_000, idle: 30_000 };
+
 /** Sends through an SMTP server (e.g. a Brevo, Mailgun or Gmail account). */
 export class SmtpMailer implements Mailer {
   readonly delivers = true;
@@ -25,12 +31,16 @@ export class SmtpMailer implements Mailer {
   constructor(
     private readonly from: string,
     smtp: NonNullable<MailConfig['smtp']>,
+    timeouts = SMTP_TIMEOUTS,
   ) {
     this.transport = nodemailer.createTransport({
       host: smtp.host,
       port: smtp.port,
       secure: smtp.secure,
       auth: smtp.user ? { user: smtp.user, pass: smtp.pass } : undefined,
+      connectionTimeout: timeouts.connect,
+      greetingTimeout: timeouts.greeting,
+      socketTimeout: timeouts.idle,
     });
   }
 

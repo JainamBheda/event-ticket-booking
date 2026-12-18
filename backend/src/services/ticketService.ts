@@ -1,9 +1,9 @@
 import type { BookingWithEvent } from '../domain/booking';
-import { ConflictError, ForbiddenError, NotFoundError } from '../errors';
+import { ConflictError, ForbiddenError, NotFoundError, UpstreamError } from '../errors';
 import type { BookingRepository } from '../repositories/bookingRepository';
 import type { EventRepository } from '../repositories/eventRepository';
 import type { UserRepository } from '../repositories/userRepository';
-import type { Mailer } from '../tickets/mailer';
+import type { Mailer, MailMessage } from '../tickets/mailer';
 import type { TicketCodes } from '../tickets/ticketCodes';
 import { renderTicketPdf, type TicketDetails } from '../tickets/ticketDocument';
 import { ticketEmail } from '../tickets/ticketEmail';
@@ -51,9 +51,22 @@ export class TicketService {
     return { filename: `ticket-${bookingId}.pdf`, content: await renderTicketPdf(details) };
   }
 
-  /** Emails the ticket to the booking's owner and says where it went. */
+  /**
+   * Emails the ticket to the booking's owner and says where it went. If the mail server fails, the reason is
+   * logged for whoever runs the app, and the customer gets a clear 502 instead of a generic error.
+   */
   async email(userId: number, bookingId: number): Promise<{ sentTo: string }> {
-    return { sentTo: await this.send(this.ownConfirmedBooking(userId, bookingId)) };
+    const message = await this.ticketMessage(this.ownConfirmedBooking(userId, bookingId));
+    try {
+      await this.mailer.send(message);
+    } catch (error) {
+      this.logError(`Could not email the ticket for booking #${bookingId}:`, error);
+      throw new UpstreamError(
+        'The email service is not working right now. Download the e-ticket instead, or try again later.',
+        'EMAIL_FAILED',
+      );
+    }
+    return { sentTo: message.to };
   }
 
   /**
@@ -69,7 +82,7 @@ export class TicketService {
   private sendInBackground(bookingId: number): void {
     const job = (async () => {
       const booking = this.bookings.findById(bookingId);
-      if (booking?.status === 'confirmed') await this.send(booking);
+      if (booking?.status === 'confirmed') await this.mailer.send(await this.ticketMessage(booking));
     })()
       .catch((error: unknown) => this.logError(`Could not email the ticket for booking #${bookingId}:`, error))
       .finally(() => this.pending.delete(job));
@@ -106,12 +119,11 @@ export class TicketService {
     };
   }
 
-  private async send(booking: BookingWithEvent): Promise<string> {
+  private async ticketMessage(booking: BookingWithEvent): Promise<MailMessage> {
     const details = this.details(booking);
     const owner = this.users.findById(booking.userId);
     if (!owner) throw new NotFoundError('The ticket holder no longer exists', 'USER_NOT_FOUND');
-    await this.mailer.send(ticketEmail(owner.email, details, await renderTicketPdf(details)));
-    return owner.email;
+    return ticketEmail(owner.email, details, await renderTicketPdf(details));
   }
 
   private ownConfirmedBooking(userId: number, bookingId: number): BookingWithEvent {

@@ -1,10 +1,10 @@
 # Test Report
 
-Generated on 2026-12-17 with Vitest (v8 coverage). Every test passes.
+Generated on 2026-12-18 with Vitest (v8 coverage). Every test passes.
 
 | Suite | Tests | Statements | Branches | Functions | Lines |
 |---|---|---|---|---|---|
-| Backend (API) | 295 passed (295) | 96.71% | 88.8% | 97.92% | 98.63% |
+| Backend (API) | 300 passed (300) | 96.83% | 88.99% | 98.19% | 98.73% |
 | Frontend (SPA) | 124 passed (124) | 92.42% | 86.29% | 91.43% | 94.38% |
 
 To reproduce:
@@ -23,11 +23,11 @@ Command: `cd backend && npx vitest run --coverage --reporter=verbose`
 | Result | |
 |---|---|
 | Test files | 21 passed (21) |
-| Tests | 295 passed (295) |
-| Statements coverage | 96.71% ( 1264/1307 ) |
-| Branches coverage | 88.8% ( 666/750 ) |
-| Functions coverage | 97.92% ( 377/385 ) |
-| Lines coverage | 98.63% ( 1154/1170 ) |
+| Tests | 300 passed (300) |
+| Statements coverage | 96.83% ( 1283/1325 ) |
+| Branches coverage | 88.99% ( 679/763 ) |
+| Functions coverage | 98.19% ( 380/387 ) |
+| Lines coverage | 98.73% ( 1172/1187 ) |
 
 ### Test cases
 
@@ -116,7 +116,7 @@ Command: `cd backend && npx vitest run --coverage --reporter=verbose`
 </details>
 
 <details>
-<summary><code>tests/config.test.ts</code> (8)</summary>
+<summary><code>tests/config.test.ts</code> (11)</summary>
 
 - ✅ loadConfig › uses sensible development defaults
 - ✅ loadConfig › reads values from the environment
@@ -125,6 +125,9 @@ Command: `cd backend && npx vitest run --coverage --reporter=verbose`
 - ✅ loadConfig › rejects a port that is not a number
 - ✅ loadConfig › links tickets to the public app address, falling back to the one Render provides
 - ✅ loadConfig › keeps emails in a local outbox unless SMTP is configured
+- ✅ loadConfig › mailWarnings › has nothing to say when mail stays local or SMTP is fully set up
+- ✅ loadConfig › mailWarnings › warns when the SMTP login or password is missing
+- ✅ loadConfig › mailWarnings › warns on Render when the port is one that Render's free instances block
 - ✅ loadConfig › imports real events only when asked, for the configured cities
 
 </details>
@@ -374,7 +377,7 @@ Command: `cd backend && npx vitest run --coverage --reporter=verbose`
 </details>
 
 <details>
-<summary><code>tests/tickets.test.ts</code> (14)</summary>
+<summary><code>tests/tickets.test.ts</code> (15)</summary>
 
 - ✅ e-tickets › emailed after booking › is skipped when switched off
 - ✅ e-tickets › emailed after booking › sends the ticket as a PDF to the customer
@@ -384,6 +387,7 @@ Command: `cd backend && npx vitest run --coverage --reporter=verbose`
 - ✅ e-tickets › GET /api/bookings/:id/ticket.pdf › downloads the ticket for the owner
 - ✅ e-tickets › GET /api/bookings/:id/ticket.pdf › refuses other people's bookings, cancelled bookings and missing ones
 - ✅ e-tickets › POST /api/bookings/:id/send-ticket › emails the ticket again on request
+- ✅ e-tickets › POST /api/bookings/:id/send-ticket › says clearly when the mail server fails, and logs the reason for whoever runs the app
 - ✅ e-tickets › POST /api/bookings/:id/send-ticket › refuses other people's bookings
 - ✅ e-tickets › GET /api/tickets/:code (public ticket check) › confirms a genuine ticket without logging in, revealing nothing private
 - ✅ e-tickets › GET /api/tickets/:code (public ticket check) › accepts the code in lower case and shows cancelled tickets as cancelled
@@ -394,7 +398,7 @@ Command: `cd backend && npx vitest run --coverage --reporter=verbose`
 </details>
 
 <details>
-<summary><code>tests/tickets/ticketParts.test.ts</code> (10)</summary>
+<summary><code>tests/tickets/ticketParts.test.ts</code> (11)</summary>
 
 - ✅ TicketCodes › signs bookings into codes that check out
 - ✅ TicketCodes › rejects codes signed with another secret, for another booking, or tampered
@@ -405,6 +409,7 @@ Command: `cd backend && npx vitest run --coverage --reporter=verbose`
 - ✅ renderTicketPdf › renders a one-page PDF
 - ✅ ticketEmail › escapes event details in the HTML and keeps the subject on one line
 - ✅ createMailer › sends through SMTP when a host is configured, and keeps mail locally otherwise
+- ✅ SmtpMailer › gives up instead of hanging when the mail server never answers (e.g. a blocked port)
 - ✅ OutboxMailer › saves each email, attachment included, as an .eml file
 
 </details>
@@ -458,11 +463,11 @@ Command: `cd backend && npx vitest run --coverage --reporter=verbose`
 -------------------|---------|----------|---------|---------|-------------------
 File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s 
 -------------------|---------|----------|---------|---------|-------------------
-All files          |   96.71 |     88.8 |   97.92 |   98.63 |                   
- src               |   97.43 |    97.56 |   94.73 |   98.63 |                   
+All files          |   96.83 |    88.99 |   98.19 |   98.73 |                   
+ src               |    97.8 |    97.87 |   95.23 |   98.82 |                   
   app.ts           |     100 |    93.75 |     100 |     100 | 83                
   clock.ts         |      50 |      100 |       0 |      50 | 10                
-  config.ts        |   96.96 |    98.24 |     100 |     100 | 39                
+  config.ts        |   97.77 |    98.52 |     100 |     100 | 64                
  src/auth          |   88.23 |    66.66 |     100 |     100 |                   
   tokenService.ts  |   85.71 |    66.66 |     100 |     100 | 41-44             
  src/http          |   97.56 |     92.3 |     100 |     100 |                   
@@ -483,14 +488,14 @@ All files          |   96.71 |     88.8 |   97.92 |   98.63 |
  src/repositories  |    98.1 |    88.13 |     100 |     100 |                   
   ...Repository.ts |      97 |    86.66 |     100 |     100 | 159,295-353       
   ...Repository.ts |     100 |       75 |     100 |     100 | 73                
- src/services      |   94.59 |    86.77 |   98.87 |    97.9 |                   
+ src/services      |   94.65 |    86.77 |   98.87 |   97.93 |                   
   authService.ts   |      85 |       80 |     100 |   89.47 | 42-43             
   ...ingService.ts |   95.27 |    89.33 |     100 |   98.18 | 101,107           
   eventService.ts  |   93.13 |    87.93 |   96.55 |   97.53 | 177-178           
-  ticketService.ts |   98.11 |    83.78 |     100 |     100 | ...12,137,143,156 
+  ticketService.ts |   98.24 |    83.78 |     100 |     100 | ...25,149,155,168 
   walletService.ts |   96.77 |    77.77 |     100 |     100 | 56,125            
- src/tickets       |   98.85 |    96.42 |   95.65 |   98.78 |                   
-  mailer.ts        |   93.75 |       80 |      80 |   93.75 | 38                
+ src/tickets       |     100 |    96.55 |     100 |     100 |                   
+  mailer.ts        |     100 |    83.33 |     100 |     100 | 40                
 -------------------|---------|----------|---------|---------|-------------------
 ```
 
